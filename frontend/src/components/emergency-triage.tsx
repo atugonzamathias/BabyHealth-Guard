@@ -2,6 +2,20 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { User } from "firebase/auth";
+import { Call, Clock, Hospital, TickCircle, Warning2 } from "iconsax-reactjs";
+import { successMessage } from "@/lib/success-message";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input, Label, Textarea } from "@/components/ui/input";
 
 type Alert = {
   id: string;
@@ -42,6 +56,8 @@ export function EmergencyTriage({ user }: { user: User }) {
   const [error, setError] = useState("");
   const [selectedAlert, setSelectedAlert] = useState<Alert | null>(null);
   const [referral, setReferral] = useState<ReferralForm>(EMPTY_REFERRAL);
+  const [resolvingAlert, setResolvingAlert] = useState<Alert | null>(null);
+  const [resolutionNotes, setResolutionNotes] = useState("");
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -67,7 +83,7 @@ export function EmergencyTriage({ user }: { user: User }) {
     };
   }, [load]);
 
-  async function update(id: string, body: Record<string, unknown>) {
+  async function update(id: string, body: Record<string, unknown>, message?: string) {
     const response = await fetch(`/api/admin/danger-signs/${id}`, {
       method: "PATCH",
       headers: {
@@ -80,6 +96,7 @@ export function EmergencyTriage({ user }: { user: User }) {
       const payload = await response.json().catch(() => null);
       throw new Error(payload?.error || "Could not update emergency alert.");
     }
+    if (message) successMessage(message);
     await load();
   }
 
@@ -101,6 +118,7 @@ export function EmergencyTriage({ user }: { user: User }) {
       if (!response.ok) throw new Error(payload?.error || "Could not log referral.");
       setSelectedAlert(null);
       setReferral(EMPTY_REFERRAL);
+      successMessage("Clinical referral logged.");
       await load();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not log referral.");
@@ -109,89 +127,276 @@ export function EmergencyTriage({ user }: { user: User }) {
     }
   }
 
+  async function submitResolution(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resolvingAlert || !resolutionNotes.trim()) return;
+    setSaving(true);
+    setError("");
+    try {
+      await update(
+        resolvingAlert.id,
+        { status: "RESOLVED", referralNotes: resolutionNotes.trim() },
+        "Emergency alert marked resolved.",
+      );
+      setResolvingAlert(null);
+      setResolutionNotes("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not resolve alert.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (error && !alerts.length) {
-    return <p className="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{error}</p>;
+    return (
+      <div className="mb-5 rounded-xl border border-[color-mix(in_oklch,var(--destructive)_30%,transparent)] bg-[var(--destructive-soft)] p-4 text-sm text-[var(--destructive)]">
+        {error}
+      </div>
+    );
   }
   if (!alerts.length) return null;
 
   return (
     <>
-      <section className="mb-6 rounded-xl border-2 border-red-300 bg-red-50 p-4 shadow-sm" aria-label="Emergency triage">
-        <div className="flex items-center gap-2 text-red-900">
-          <span className="rounded-full bg-red-600 px-2 py-1 text-xs font-black text-white">CRITICAL</span>
-          <h2 className="font-bold">Emergency triage requires attention</h2>
-        </div>
-        {error && <p className="mt-3 rounded-lg bg-rose-100 p-3 text-sm text-rose-800">{error}</p>}
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          {alerts.map((alert) => (
-            <article className="rounded-lg border border-red-200 bg-white p-3" key={alert.id}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-bold text-slate-900">{alert.motherName}</p>
-                  <a className="text-sm font-semibold text-red-700 underline" href={`tel:${alert.phone}`}>{alert.phone}</a>
-                </div>
-                <span className="text-xs font-semibold text-slate-500">{elapsed(alert.createdAt)}</span>
-              </div>
-              <p className="mt-2 text-sm text-slate-700">{alert.symptom}</p>
-              <p className="mt-1 text-xs font-bold uppercase text-red-700">
-                {alert.status === "REFERRED" ? `REFERRED → ${alert.referredToFacility}` : alert.status}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {alert.status === "PENDING_ACTION" && (
-                  <button className="rounded bg-red-700 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => void update(alert.id, { status: "ACKNOWLEDGED" })} type="button">
-                    Acknowledge
-                  </button>
-                )}
-                {alert.status !== "REFERRED" && (
-                  <button className="rounded border border-red-300 px-3 py-1.5 text-xs font-semibold text-red-800" onClick={() => {
-                    setSelectedAlert(alert);
-                    setReferral(EMPTY_REFERRAL);
-                  }} type="button">
-                    Log referral
-                  </button>
-                )}
-                <button className="rounded bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white" onClick={() => {
-                  const notes = window.prompt("Enter clinical resolution notes.");
-                  if (notes?.trim()) void update(alert.id, { status: "RESOLVED", referralNotes: notes });
-                }} type="button">
-                  Resolve
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {selectedAlert && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="referral-title">
-          <form className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-xl" onSubmit={(event) => void submitReferral(event)}>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900" id="referral-title">Log clinical referral</h2>
-              <p className="mt-1 text-sm text-slate-600">{selectedAlert.motherName} · {selectedAlert.symptom}</p>
+      <Card
+        aria-label="Emergency triage"
+        className="mb-6 border-[color-mix(in_oklch,var(--destructive)_36%,transparent)] bg-[color-mix(in_oklch,var(--destructive-soft)_60%,var(--card))]"
+      >
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--destructive)_18%,transparent)] pb-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--destructive)] text-[var(--destructive-foreground)] shadow-[var(--shadow-xs)]">
+              <Warning2 size={20} variant="Bold" />
             </div>
-            <label className="block text-sm font-medium text-slate-700">
-              Receiving facility
-              <input className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" required value={referral.referredToFacility} onChange={(event) => setReferral({ ...referral, referredToFacility: event.target.value })} placeholder="Kawempe National Referral Hospital" />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Emergency transport / receiving desk phone
-              <input className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" value={referral.transportPhone} onChange={(event) => setReferral({ ...referral, transportPhone: event.target.value })} placeholder="+256 700 000 000" inputMode="tel" />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Clinical referral notes
-              <textarea className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2.5" required rows={4} value={referral.referralNotes} onChange={(event) => setReferral({ ...referral, referralNotes: event.target.value })} placeholder="Active heavy vaginal bleeding, urgent obstetric review required" />
-            </label>
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              <input checked={referral.notifyMother} onChange={(event) => setReferral({ ...referral, notifyMother: event.target.checked })} type="checkbox" />
+            <div>
+              <div className="flex items-center gap-2">
+                <Badge variant="destructive">CRITICAL TRIAGE</Badge>
+                <span className="text-xs font-semibold text-[var(--destructive)] bh-tabular">
+                  {alerts.length} active {alerts.length === 1 ? "alert" : "alerts"}
+                </span>
+              </div>
+              <CardTitle className="mt-1">Emergency triage requires attention</CardTitle>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="pt-4">
+          {error && (
+            <p className="mb-4 rounded-xl bg-[var(--destructive-soft)] p-3 text-sm text-[var(--destructive)]">
+              {error}
+            </p>
+          )}
+          <div className="grid gap-3 md:grid-cols-2">
+            {alerts.map((alert) => (
+              <article
+                className="flex flex-col justify-between rounded-xl border border-[color-mix(in_oklch,var(--destructive)_22%,var(--border))] bg-[var(--card)] p-4 shadow-[var(--shadow-xs)]"
+                key={alert.id}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-display text-base font-bold text-[var(--foreground)]">
+                        {alert.motherName}
+                      </p>
+                      <a
+                        className="mt-1 inline-flex items-center gap-1.5 font-mono text-xs font-semibold text-[var(--destructive)] hover:underline"
+                        href={`tel:${alert.phone}`}
+                      >
+                        <Call size={13} variant="Bold" />
+                        {alert.phone}
+                      </a>
+                    </div>
+                    <Badge variant="neutral" className="bh-tabular">
+                      <Clock size={12} />
+                      {elapsed(alert.createdAt)}
+                    </Badge>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-[var(--foreground)]">
+                    {alert.symptom}
+                  </p>
+                  <div className="mt-2.5">
+                    <Badge variant={alert.status === "REFERRED" ? "accent" : "destructive"}>
+                      {alert.status === "REFERRED"
+                        ? `REFERRED → ${alert.referredToFacility}`
+                        : alert.status.replaceAll("_", " ")}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+                  {alert.status === "PENDING_ACTION" && (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() =>
+                        void update(
+                          alert.id,
+                          { status: "ACKNOWLEDGED" },
+                          "Emergency alert acknowledged.",
+                        )
+                      }
+                      type="button"
+                    >
+                      <TickCircle size={14} variant="Bold" />
+                      Acknowledge
+                    </Button>
+                  )}
+                  {alert.status !== "REFERRED" && (
+                    <Button
+                      size="sm"
+                      variant="destructive-outline"
+                      onClick={() => {
+                        setSelectedAlert(alert);
+                        setReferral(EMPTY_REFERRAL);
+                      }}
+                      type="button"
+                    >
+                      <Hospital size={14} variant="Bulk" />
+                      Log referral
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setResolvingAlert(alert);
+                      setResolutionNotes("");
+                    }}
+                    type="button"
+                  >
+                    Resolve
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Referral Modal Dialog */}
+      <Dialog
+        open={Boolean(selectedAlert)}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAlert(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Log clinical referral</DialogTitle>
+            <DialogDescription>
+              {selectedAlert?.motherName} · {selectedAlert?.symptom}
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => void submitReferral(event)}>
+            <div className="space-y-1.5">
+              <Label htmlFor="triage-facility">Receiving facility</Label>
+              <Input
+                id="triage-facility"
+                onChange={(event) =>
+                  setReferral({ ...referral, referredToFacility: event.target.value })
+                }
+                placeholder="Kawempe National Referral Hospital"
+                required
+                value={referral.referredToFacility}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="triage-phone">Emergency transport / receiving desk phone</Label>
+              <Input
+                id="triage-phone"
+                inputMode="tel"
+                onChange={(event) =>
+                  setReferral({ ...referral, transportPhone: event.target.value })
+                }
+                placeholder="+256 700 000 000"
+                value={referral.transportPhone}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="triage-notes">Clinical referral notes</Label>
+              <Textarea
+                id="triage-notes"
+                onChange={(event) =>
+                  setReferral({ ...referral, referralNotes: event.target.value })
+                }
+                placeholder="Active heavy vaginal bleeding, urgent obstetric review required"
+                required
+                rows={4}
+                value={referral.referralNotes}
+              />
+            </div>
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--muted)] px-3.5 py-2.5 text-sm font-medium text-[var(--foreground)]">
+              <input
+                checked={referral.notifyMother}
+                className="h-4 w-4 accent-[var(--primary)]"
+                onChange={(event) =>
+                  setReferral({ ...referral, notifyMother: event.target.checked })
+                }
+                type="checkbox"
+              />
               Notify mother via SMS
             </label>
-            <div className="flex justify-end gap-2">
-              <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" onClick={() => setSelectedAlert(null)} type="button">Cancel</button>
-              <button className="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={saving} type="submit">{saving ? "Saving…" : "Save referral"}</button>
-            </div>
+            <DialogFooter>
+              <Button
+                onClick={() => setSelectedAlert(null)}
+                type="button"
+                variant="secondary"
+              >
+                Cancel
+              </Button>
+              <Button disabled={saving} type="submit" variant="destructive">
+                {saving ? "Saving…" : "Save referral"}
+              </Button>
+            </DialogFooter>
           </form>
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Clinical Resolution Modal Dialog (replaces window.prompt) */}
+      <Dialog
+        open={Boolean(resolvingAlert)}
+        onOpenChange={(open) => {
+          if (!open) setResolvingAlert(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resolve emergency alert</DialogTitle>
+            <DialogDescription>
+              Record clinical resolution notes for{" "}
+              <span className="font-semibold text-[var(--foreground)]">
+                {resolvingAlert?.motherName}
+              </span>
+              .
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={(event) => void submitResolution(event)}>
+            <div className="space-y-1.5">
+              <Label htmlFor="resolve-notes">Clinical resolution notes</Label>
+              <Textarea
+                autoFocus
+                id="resolve-notes"
+                onChange={(event) => setResolutionNotes(event.target.value)}
+                placeholder="Patient stabilized, vitals checked, follow-up plan documented…"
+                required
+                rows={4}
+                value={resolutionNotes}
+              />
+            </div>
+            <DialogFooter>
+              <Button
+                onClick={() => setResolvingAlert(null)}
+                type="button"
+                variant="secondary"
+              >
+                Cancel
+              </Button>
+              <Button disabled={saving || !resolutionNotes.trim()} type="submit">
+                {saving ? "Resolving…" : "Mark resolved"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

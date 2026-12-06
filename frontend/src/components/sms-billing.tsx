@@ -1,7 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ExportSquare, MessageText1, Refresh, Sms, Wallet3, Warning2 } from "iconsax-reactjs";
 import { auth } from "@/lib/firebase";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type SmsLog = {
   id: string;
@@ -111,170 +123,196 @@ export function SmsBilling() {
       : "Unavailable";
 
   return (
-    <section className="space-y-5 border-t border-slate-200 pt-6">
+    <section className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-slate-900">SMS billing &amp; usage</h3>
-          <p className="mt-1 text-sm text-slate-600">
+          <h3 className="text-xl font-bold text-[var(--foreground)]">SMS billing &amp; usage</h3>
+          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
             Africa&apos;s Talking wallet balance and estimated message usage.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
-            className="inline-flex items-center rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-900"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--primary-foreground)] shadow-[var(--shadow-xs)] transition hover:bg-[var(--primary-strong)]"
             href="https://account.africastalking.com/"
             rel="noopener noreferrer"
             target="_blank"
           >
+            <ExportSquare size={16} />
             Top up on Africa&apos;s Talking
           </a>
-          <button
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          <Button
             disabled={isLoading}
             onClick={() => void loadBilling(page)}
             type="button"
+            variant="outline"
           >
+            <Refresh size={16} />
             {isLoading ? "Refreshing…" : "Refresh"}
-          </button>
+          </Button>
         </div>
       </div>
 
       {error && (
-        <p className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">
+        <p className="rounded-xl bg-[var(--destructive-soft)] p-3.5 text-sm text-[var(--destructive)]" role="alert">
           {error}
         </p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Current wallet balance" value={balanceDisplay} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
-          label="Estimated single-segment SMS remaining"
+          label="Current wallet balance"
+          value={balanceDisplay}
+          icon={<Wallet3 size={18} variant="Bulk" />}
+        />
+        <MetricCard
+          label="Est. SMS remaining"
           value={
             data?.estimatedSmsRemaining == null
               ? "—"
               : data.estimatedSmsRemaining.toLocaleString()
           }
+          icon={<MessageText1 size={18} variant="Bulk" />}
         />
         <MetricCard
           label="Total messages sent"
           value={data ? data.totalSent.toLocaleString() : "—"}
+          icon={<Sms size={18} variant="Bulk" />}
         />
         <MetricCard
           label="Failed messages"
           value={data ? data.failed.toLocaleString() : "—"}
+          icon={<Warning2 size={18} variant="Bulk" />}
         />
       </div>
 
       {data && (
-        <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-600">
-          <span>SMS attempts: {data.totalAttempts.toLocaleString()}</span>
-          <span>Accepted by provider: {data.successful.toLocaleString()}</span>
-          <span>Estimated sent-message cost: {formatUgx(data.estimatedCost)}</span>
-          <span>Estimated segments: {data.totalSegments.toLocaleString()}</span>
-          <span>Rate: {formatUgx(data.costPerSegment)} per segment</span>
+        <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-[var(--border)] bg-[var(--muted)] px-4 py-3 text-xs text-[var(--muted-foreground)] bh-tabular">
+          <span>SMS attempts: <strong className="text-[var(--foreground)]">{data.totalAttempts.toLocaleString()}</strong></span>
+          <span>Accepted by provider: <strong className="text-[var(--foreground)]">{data.successful.toLocaleString()}</strong></span>
+          <span>Estimated cost: <strong className="text-[var(--foreground)]">{formatUgx(data.estimatedCost)}</strong></span>
+          <span>Segments: <strong className="text-[var(--foreground)]">{data.totalSegments.toLocaleString()}</strong></span>
+          <span>Rate: <strong className="text-[var(--foreground)]">{formatUgx(data.costPerSegment)}/seg</strong></span>
         </div>
       )}
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 px-5 py-4">
-          <h4 className="font-semibold text-slate-900">Recent SMS activity</h4>
-          <p className="mt-1 text-xs text-slate-500">
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border)]">
+          <CardTitle>Recent SMS activity</CardTitle>
+          <CardDescription>
             Segment costs are estimates. Provider acceptance does not confirm handset delivery.
-          </p>
-        </div>
-        {isLoading && !data ? (
-          <p className="p-5 text-sm text-slate-500">Loading wallet and SMS activity…</p>
-        ) : data?.smsLogs.length ? (
-          <>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100 text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Date</th>
-                    <th className="px-4 py-3 font-semibold">Recipient</th>
-                    <th className="px-4 py-3 font-semibold">Category</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 text-right font-semibold">Segments</th>
-                    <th className="px-4 py-3 text-right font-semibold">Est. cost</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading && !data ? (
+            <p className="p-6 text-sm text-[var(--muted-foreground)]">
+              Loading wallet and SMS activity…
+            </p>
+          ) : data?.smsLogs.length ? (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Date</TableHead>
+                    <TableHead>Recipient</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Segments</TableHead>
+                    <TableHead className="text-right">Est. cost</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.smsLogs.map((log) => (
-                    <tr key={`${log.id}-${log.recipient}`}>
-                      <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                    <TableRow key={`${log.id}-${log.recipient}`}>
+                      <TableCell className="whitespace-nowrap text-xs text-[var(--muted-foreground)]">
                         {formatDate(log.createdAt)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-medium text-slate-800">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap font-mono text-xs font-semibold text-[var(--foreground)]">
                         {log.recipient || "Not recorded"}
-                      </td>
-                      <td className="px-4 py-3 text-slate-600">
+                      </TableCell>
+                      <TableCell className="capitalize text-[var(--muted-foreground)]">
                         {log.category.replaceAll("_", " ")}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
                             log.status === "failed"
-                              ? "bg-rose-50 text-rose-800"
+                              ? "destructive"
                               : log.deliveryStatus === "pending"
-                                ? "bg-amber-50 text-amber-800"
-                                : "bg-emerald-50 text-emerald-800"
-                          }`}
+                                ? "warning"
+                                : "success"
+                          }
                         >
-                          {log.status === "failed"
-                            ? "Failed"
-                            : "Success"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right text-slate-600">
+                          {log.status === "failed" ? "Failed" : "Success"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-mono text-xs bh-tabular text-[var(--muted-foreground)]">
                         {log.segmentCount}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-right text-slate-800">
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-mono text-xs font-semibold bh-tabular text-[var(--foreground)]">
                         {formatUgx(log.cost)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
-              <p className="text-xs text-slate-500">
-                Page {data.page} · {data.totalLogs.toLocaleString()} total messages
-              </p>
-              <div className="flex gap-2">
-                <button
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                  disabled={isLoading || page <= 1}
-                  onClick={() => void loadBilling(page - 1)}
-                  type="button"
-                >
-                  Previous
-                </button>
-                <button
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
-                  disabled={isLoading || !data.hasMore}
-                  onClick={() => void loadBilling(page + 1)}
-                  type="button"
-                >
-                  Next
-                </button>
+                </TableBody>
+              </Table>
+              <div className="flex items-center justify-between border-t border-[var(--border)] px-4 py-3">
+                <p className="text-xs text-[var(--muted-foreground)] bh-tabular">
+                  Page {data.page} · {data.totalLogs.toLocaleString()} total messages
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    disabled={isLoading || page <= 1}
+                    onClick={() => void loadBilling(page - 1)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    disabled={isLoading || !data.hasMore}
+                    onClick={() => void loadBilling(page + 1)}
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                  >
+                    Next
+                  </Button>
+                </div>
               </div>
-            </div>
-          </>
-        ) : (
-          <p className="p-5 text-sm text-slate-500">
-            No outbound SMS activity has been recorded yet.
-          </p>
-        )}
-      </section>
+            </>
+          ) : (
+            <p className="p-6 text-sm text-[var(--muted-foreground)]">
+              No outbound SMS activity has been recorded yet.
+            </p>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
+function MetricCard({
+  label,
+  value,
+  icon,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+}) {
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
-      <p className="mt-2 break-words text-xl font-bold text-slate-900">{value}</p>
-    </article>
+    <Card className="p-5">
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted-foreground)]">
+        <span>{label}</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+          {icon}
+        </span>
+      </div>
+      <p className="mt-2.5 break-words text-xl font-bold text-[var(--foreground)] bh-tabular">
+        {value}
+      </p>
+    </Card>
   );
 }

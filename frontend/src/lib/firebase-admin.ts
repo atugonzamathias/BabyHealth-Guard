@@ -7,6 +7,15 @@ export function getAdminApp() {
   const existing = getApps().find((candidate) => candidate.name === "babyhealth-server");
   if (existing) return existing;
 
+  if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true") {
+    if (process.env.FIREBASE_AUTH_EMULATOR_HOST !== "127.0.0.1:9099" ||
+        process.env.FIRESTORE_EMULATOR_HOST !== "127.0.0.1:8080" ||
+        process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID !== "demo-babyhealth-guard") {
+      throw new Error("Local mode requires the demo project and both local emulators.");
+    }
+    return initializeApp({ projectId: "demo-babyhealth-guard" }, "babyhealth-server");
+  }
+
   const serviceAccountJson = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT;
   const serviceAccountFile = process.env.FIREBASE_ADMIN_SERVICE_ACCOUNT_FILE;
   if (!serviceAccountJson && !serviceAccountFile) {

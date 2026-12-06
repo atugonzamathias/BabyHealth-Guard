@@ -1,22 +1,516 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   BabyHealth Guard — 3-Color Mix Design System & Semantic Tokens
+   Core 3-Color Palette:
+     1. Primary (Clinical Teal)     : #0b7a84  (trust, clinical clarity)
+     2. Accent  (Warm Terracotta)   : #d96b43  (maternal warmth, human focus)
+     3. Ink     (Deep Slate Anchor) : #162635  (typographic contrast & structure)
+   All surfaces, borders, tints, and states derive from these 3 via color-mix().
+   ========================================================================== */
+
 :root {
   color-scheme: light;
-  background: #f8fafc;
-  color: #0f172a;
-  font-family: Arial, Helvetica, sans-serif;
+
+  /* 3-Color Anchor Palette */
+  --palette-primary: #0b7a84;
+  --palette-accent: #d96b43;
+  --palette-ink: #162635;
+
+  /* Semantic Surface & Text Tokens (derived with color-mix) */
+  --background: color-mix(in oklch, var(--palette-ink) 2.5%, #ffffff);
+  --foreground: var(--palette-ink);
+  --card: #ffffff;
+  --card-foreground: var(--palette-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--palette-ink);
+
+  --primary: var(--palette-primary);
+  --primary-foreground: #ffffff;
+  --primary-soft: color-mix(in oklch, var(--palette-primary) 11%, #ffffff);
+  --primary-strong: color-mix(in oklch, var(--palette-primary) 82%, var(--palette-ink));
+
+  --accent-warm: var(--palette-accent);
+  --accent-warm-foreground: #ffffff;
+  --accent-soft: color-mix(in oklch, var(--palette-accent) 12%, #ffffff);
+
+  --secondary: color-mix(in oklch, var(--palette-ink) 5.5%, #ffffff);
+  --secondary-foreground: var(--palette-ink);
+  --muted: color-mix(in oklch, var(--palette-ink) 4.5%, #ffffff);
+  --muted-foreground: color-mix(in oklch, var(--palette-ink) 58%, #ffffff);
+
+  /* Clinical Status Tokens (blended with 3-color ink/primary harmony) */
+  --success: color-mix(in oklch, #178754 84%, var(--palette-primary));
+  --success-soft: color-mix(in oklch, #178754 12%, #ffffff);
+  --warning: color-mix(in oklch, #d98218 75%, var(--palette-accent));
+  --warning-soft: color-mix(in oklch, #d98218 14%, #ffffff);
+  --destructive: color-mix(in oklch, #c9343e 86%, var(--palette-accent));
+  --destructive-foreground: #ffffff;
+  --destructive-soft: color-mix(in oklch, #c9343e 11%, #ffffff);
+
+  --border: color-mix(in oklch, var(--palette-ink) 11%, transparent);
+  --border-strong: color-mix(in oklch, var(--palette-ink) 20%, transparent);
+  --input: color-mix(in oklch, var(--palette-ink) 16%, transparent);
+  --ring: color-mix(in oklch, var(--palette-primary) 55%, transparent);
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+
+  --shadow-xs: 0 1px 2px color-mix(in oklch, var(--palette-ink) 6%, transparent);
+  --shadow-sm: 0 2px 8px -2px color-mix(in oklch, var(--palette-ink) 8%, transparent),
+    0 1px 2px color-mix(in oklch, var(--palette-ink) 4%, transparent);
+  --shadow-md: 0 12px 30px -10px color-mix(in oklch, var(--palette-ink) 14%, transparent),
+    0 4px 10px -4px color-mix(in oklch, var(--palette-ink) 7%, transparent);
+  --shadow-xl: 0 24px 60px -16px color-mix(in oklch, var(--palette-ink) 26%, transparent),
+    0 8px 20px -8px color-mix(in oklch, var(--palette-ink) 10%, transparent);
+
+  --hero-mesh: radial-gradient(
+      900px circle at 8% -10%,
+      color-mix(in oklch, var(--palette-primary) 14%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      700px circle at 96% 0%,
+      color-mix(in oklch, var(--palette-accent) 13%, transparent),
+      transparent 50%
+    );
 }
 
-* {
-  box-sizing: border-box;
+.dark {
+  color-scheme: dark;
+
+  --palette-primary: #2bb3be;
+  --palette-accent: #ee8962;
+  --palette-ink: #e8eef4;
+
+  --background: #0d161f;
+  --foreground: #edf3f8;
+  --card: color-mix(in oklch, #152230 92%, var(--palette-primary));
+  --card-foreground: #edf3f8;
+  --popover: #162433;
+  --popover-foreground: #edf3f8;
+
+  --primary: var(--palette-primary);
+  --primary-foreground: #07191d;
+  --primary-soft: color-mix(in oklch, var(--palette-primary) 18%, #0d161f);
+  --primary-strong: color-mix(in oklch, var(--palette-primary) 80%, #ffffff);
+
+  --accent-warm: var(--palette-accent);
+  --accent-warm-foreground: #1e0f08;
+  --accent-soft: color-mix(in oklch, var(--palette-accent) 18%, #0d161f);
+
+  --secondary: color-mix(in oklch, #ffffff 7%, #13202d);
+  --secondary-foreground: #edf3f8;
+  --muted: color-mix(in oklch, #ffffff 5%, #111d29);
+  --muted-foreground: #93a6b8;
+
+  --success: #41c989;
+  --success-soft: color-mix(in oklch, #41c989 16%, #0d161f);
+  --warning: #f0a84b;
+  --warning-soft: color-mix(in oklch, #f0a84b 16%, #0d161f);
+  --destructive: #f0656e;
+  --destructive-foreground: #1d0608;
+  --destructive-soft: color-mix(in oklch, #f0656e 17%, #0d161f);
+
+  --border: color-mix(in oklch, #ffffff 11%, transparent);
+  --border-strong: color-mix(in oklch, #ffffff 20%, transparent);
+  --input: color-mix(in oklch, #ffffff 15%, transparent);
+  --ring: color-mix(in oklch, var(--palette-primary) 55%, transparent);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 4px 12px -2px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 14px 32px -10px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 28px 64px -16px rgba(0, 0, 0, 0.72);
+
+  --hero-mesh: radial-gradient(
+      900px circle at 8% -10%,
+      color-mix(in oklch, var(--palette-primary) 18%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      700px circle at 96% 0%,
+      color-mix(in oklch, var(--palette-accent) 16%, transparent),
+      transparent 50%
+    );
 }
 
-body {
-  margin: 0;
-  min-height: 100vh;
+/* ==========================================================================
+   Dashboard tokens — taken from the Figma "05 — Screens" variables
+   (brand/*, foreground/*, background/*, border/*, status/*).
+   Used by the workspace shell (sidebar, navbar) and the Overview page.
+   ========================================================================== */
+:root {
+  --ds-brand-primary: #087f8c;
+  --ds-brand-deep: #07515b;
+  --ds-brand-tint: #e8f5f4;
+  --ds-fg-primary: #253746;
+  --ds-fg-secondary: #596875;
+  --ds-fg-inverse: #ffffff;
+  --ds-bg-canvas: #f7f9fc;
+  --ds-bg-surface: #ffffff;
+  --ds-border: #e0e6eb;
+  --ds-success: #238653;
+  --ds-success-bg: #e8f5ec;
+  --ds-warning: #946000;
+  --ds-warning-bg: #fff4db;
+  --ds-emergency: #b82836;
+  --ds-emergency-bg: #fdecef;
+  --ds-chart-maternal: #087f8c;
+  --ds-chart-newborn: #c18b19;
+  --ds-chart-postnatal: #f2d88f;
 }
 
-button,
-input {
-  font: inherit;
+.dark {
+  --ds-brand-primary: #2bb3be;
+  --ds-brand-deep: #8fdde3;
+  --ds-brand-tint: color-mix(in oklch, #2bb3be 16%, #0d161f);
+  --ds-fg-primary: #edf3f8;
+  --ds-fg-secondary: #93a6b8;
+  --ds-fg-inverse: #07191d;
+  --ds-bg-canvas: #0d161f;
+  --ds-bg-surface: #13202c;
+  --ds-border: color-mix(in oklch, #ffffff 11%, transparent);
+  --ds-success: #41c989;
+  --ds-success-bg: color-mix(in oklch, #41c989 16%, #0d161f);
+  --ds-warning: #f0a84b;
+  --ds-warning-bg: color-mix(in oklch, #f0a84b 16%, #0d161f);
+  --ds-emergency: #f0656e;
+  --ds-emergency-bg: color-mix(in oklch, #f0656e 17%, #0d161f);
+  --ds-chart-maternal: #1ea2ad;
+  --ds-chart-newborn: #c99325;
+  --ds-chart-postnatal: #c9a94f;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-accent-warm: var(--accent-warm);
+  --color-accent-warm-foreground: var(--accent-warm-foreground);
+  --color-accent-soft: var(--accent-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--background);
+    background-image: var(--hero-mesh);
+    background-attachment: fixed;
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+/* Surface & 3-Color Mix Utilities */
+.bh-mesh-panel {
+  background: linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--primary) 12%, var(--card)) 0%,
+    var(--card) 52%,
+    color-mix(in oklch, var(--accent-warm) 10%, var(--card)) 100%
+  );
+}
+
+.bh-glass {
+  background: color-mix(in oklch, var(--card) 82%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.bh-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Radix Dialog / Sheet / Popover Animations */
+@keyframes bh-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bh-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes bh-zoom-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes bh-zoom-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -48%) scale(0.96);
+  }
+}
+
+@keyframes bh-slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes bh-slide-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes bh-slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes bh-slide-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+.bh-overlay-anim[data-state="open"] {
+  animation: bh-fade-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bh-overlay-anim[data-state="closed"] {
+  animation: bh-fade-out 140ms ease-in;
+}
+
+.bh-dialog-anim[data-state="open"] {
+  animation: bh-zoom-in 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bh-dialog-anim[data-state="closed"] {
+  animation: bh-zoom-out 140ms ease-in;
+}
+
+.bh-sheet-right[data-state="open"] {
+  animation: bh-slide-in-right 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bh-sheet-right[data-state="closed"] {
+  animation: bh-slide-out-right 180ms ease-in;
+}
+
+.bh-sheet-left[data-state="open"] {
+  animation: bh-slide-in-left 240ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.bh-sheet-left[data-state="closed"] {
+  animation: bh-slide-out-left 180ms ease-in;
+}
+
+/* ==========================================================================
+   SweetAlert2 ("Swal") Design Tokens
+   ========================================================================== */
+.bh-swal-container.swal2-backdrop-show {
+  background: color-mix(in oklch, var(--palette-ink) 45%, transparent) !important;
+  backdrop-filter: blur(6px);
+}
+
+.bh-swal-popup {
+  background: var(--card) !important;
+  color: var(--card-foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--shadow-xl) !important;
+  padding: 1.5rem !important;
+  font-family: var(--font-sans) !important;
+}
+
+.bh-swal-title {
+  font-family: var(--font-display) !important;
+  font-size: 1.125rem !important;
+  font-weight: 700 !important;
+  color: var(--foreground) !important;
+  letter-spacing: -0.02em !important;
+}
+
+.bh-swal-html {
+  font-size: 0.875rem !important;
+  line-height: 1.5 !important;
+  color: var(--muted-foreground) !important;
+}
+
+.bh-swal-actions {
+  gap: 0.625rem !important;
+  margin-top: 1.25rem !important;
+}
+
+.bh-swal-confirm {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 0.625rem 1.125rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  border: 0 !important;
+  cursor: pointer;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.bh-swal-confirm:hover {
+  opacity: 0.92;
+}
+
+.bh-swal-confirm-danger {
+  background: var(--destructive) !important;
+  color: var(--destructive-foreground) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 0.625rem 1.125rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  border: 0 !important;
+  cursor: pointer;
+}
+
+.bh-swal-cancel {
+  background: var(--secondary) !important;
+  color: var(--secondary-foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-md) !important;
+  padding: 0.625rem 1.125rem !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.bh-swal-input {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  border: 1px solid var(--input) !important;
+  border-radius: var(--radius-md) !important;
+  font-size: 0.875rem !important;
+  padding: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+.bh-swal-input:focus {
+  border-color: var(--primary) !important;
+  outline: 2px solid var(--ring) !important;
+}
+
+.bh-swal-validation {
+  background: var(--destructive-soft) !important;
+  color: var(--destructive) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 0.8125rem !important;
+}
+
+.bh-swal-toast {
+  background: var(--card) !important;
+  color: var(--card-foreground) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-md) !important;
+  padding: 0.875rem 1rem !important;
+}
+
+.bh-swal-toast-title {
+  font-family: var(--font-display) !important;
+  font-size: 0.875rem !important;
+  font-weight: 700 !important;
+  color: var(--foreground) !important;
+}
+
+.bh-swal-toast-html {
+  font-size: 0.8125rem !important;
+  color: var(--muted-foreground) !important;
+}
+
+.bh-swal-progress {
+  background: var(--primary) !important;
+}
+
+@keyframes bh-swal-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.bh-swal-in {
+  animation: bh-swal-pop-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.bh-swal-out {
+  animation: bh-fade-out 120ms ease-in;
 }

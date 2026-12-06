@@ -10,11 +10,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
     "firebase": "^13.3.0",
     "firebase-admin": "^14.5.1",
+    "iconsax-reactjs": "^0.0.8",
     "next": "^16.4.6",
+    "radix-ui": "^1.8.2",
     "react": "^19.2.4",
-    "react-dom": "^19.2.4"
+    "react-dom": "^19.2.4",
+    "sweetalert2": "^11.26.26",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",

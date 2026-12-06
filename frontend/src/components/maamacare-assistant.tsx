@@ -1,7 +1,12 @@
 "use client";
 
-import languageCatalog from "@/data/maamacare_languages.json";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { CloseCircle, Messages3, Microphone2, Send2, VolumeHigh } from "iconsax-reactjs";
+import languageCatalog from "@/data/maamacare_languages.json";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 
 type LanguageKey = keyof typeof languageCatalog;
 type LanguageData = (typeof languageCatalog)[LanguageKey];
@@ -49,8 +54,8 @@ function createGreeting(language: LanguageData, id: number): Message {
   return { id, sender: "assistant", text: language.greeting };
 }
 
-export function MaamaCareAssistant() {
-  const [isOpen, setIsOpen] = useState(false);
+export function MaamaCareAssistant({ embedded = false }: { embedded?: boolean }) {
+  const [isOpen, setIsOpen] = useState(embedded);
   const [languageKey, setLanguageKey] = useState<LanguageKey>("luganda");
   const [messages, setMessages] = useState<Message[]>(() => [
     createGreeting(languageCatalog.luganda, 0),
@@ -151,157 +156,169 @@ export function MaamaCareAssistant() {
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
 
-  return (
-    <>
-      <button
-        aria-label="Open MaamaCare assistant"
-        className="fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-cyan-800 px-4 py-3 text-sm font-bold text-white shadow-xl transition hover:bg-cyan-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-700"
-        onClick={() => setIsOpen(true)}
-        type="button"
-      >
-        <span aria-hidden="true">🤱</span>
-        MaamaCare
-      </button>
-
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/45">
+  const assistantBody = (
+    <div className="flex h-full flex-col">
+      <header className="flex items-center justify-between border-b border-[var(--border)] bg-gradient-to-r from-[var(--palette-primary)] to-[color-mix(in_oklch,var(--palette-primary)_72%,var(--palette-accent))] px-5 py-4 text-white">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-sm">
+            <Messages3 size={20} variant="Bulk" />
+          </div>
+          <div>
+            <h2 className="font-display text-base font-bold">MaamaCare Assistant</h2>
+            <p className="text-xs text-white/80">Scripted maternal health information</p>
+          </div>
+        </div>
+        {!embedded && (
           <button
-            aria-label="Close MaamaCare assistant"
-            className="absolute inset-0 cursor-default"
+            aria-label="Close assistant"
+            className="rounded-lg p-1.5 text-white/85 transition hover:bg-white/15 hover:text-white cursor-pointer"
             onClick={closeAssistant}
-            tabIndex={-1}
             type="button"
-          />
-          <section
-            aria-label="MaamaCare assistant"
-            aria-modal="true"
-            className="relative flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl"
-            role="dialog"
           >
-            <header className="flex items-center justify-between bg-gradient-to-r from-cyan-950 to-cyan-700 p-4 text-white">
-              <div>
-                <h2 className="font-bold">MaamaCare Assistant</h2>
-                <p className="mt-1 text-xs text-cyan-100">
-                  Scripted maternal health information
-                </p>
-              </div>
+            <CloseCircle size={20} />
+          </button>
+        )}
+      </header>
+
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--muted)] px-4 py-2.5 text-sm">
+        <span className="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+          Language
+        </span>
+        <Select
+          aria-label="Assistant language"
+          className="h-9 max-w-[65%]"
+          onChange={(event) => changeLanguage(event.target.value as LanguageKey)}
+          value={languageKey}
+        >
+          {LANGUAGE_OPTIONS.map(([key, option]) => (
+            <option key={key} value={key}>
+              {option.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+
+      <div
+        aria-live="polite"
+        className="flex-1 space-y-3 overflow-y-auto bg-[var(--background)] p-4"
+        ref={messageListRef}
+      >
+        {messages.map((message) => (
+          <article
+            className={`max-w-[90%] rounded-2xl p-3.5 text-sm leading-6 ${
+              message.sender === "mother"
+                ? "ml-auto rounded-tr-sm bg-[var(--primary)] text-[var(--primary-foreground)] shadow-[var(--shadow-xs)]"
+                : "rounded-tl-sm border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] shadow-[var(--shadow-xs)]"
+            }`}
+            key={message.id}
+          >
+            {message.sender === "assistant" && (
+              <Badge variant="default" className="mb-2 text-[10px]">
+                {language.name}
+              </Badge>
+            )}
+            <p className="whitespace-pre-wrap">{message.text}</p>
+            {message.sender === "assistant" && (
               <button
-                aria-label="Close assistant"
-                className="rounded-lg px-3 py-2 text-lg hover:bg-white/15"
-                onClick={closeAssistant}
+                className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--primary)] hover:underline cursor-pointer"
+                onClick={() => speak(message.text)}
                 type="button"
               >
-                ×
+                <VolumeHigh size={14} variant="Bulk" /> Listen
               </button>
-            </header>
+            )}
+          </article>
+        ))}
+      </div>
 
-            <label className="flex items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-              <span className="font-semibold text-slate-700">Language</span>
-              <select
-                className="max-w-[65%] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                onChange={(event) => changeLanguage(event.target.value as LanguageKey)}
-                value={languageKey}
-              >
-                {LANGUAGE_OPTIONS.map(([key, option]) => (
-                  <option key={key} value={key}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div
-              aria-live="polite"
-              className="flex-1 space-y-3 overflow-y-auto bg-slate-50/70 p-4"
-              ref={messageListRef}
+      <div className="border-t border-[var(--border)] bg-[var(--card)]">
+        <p className="px-4 pt-3 text-xs leading-5 text-[var(--warning)]">
+          General health information only, not clinical diagnosis. In emergencies, call{" "}
+          <a className="font-bold underline" href="tel:112">
+            112
+          </a>
+          .
+        </p>
+        <div className="flex gap-2 overflow-x-auto px-4 py-3">
+          {language.quickChips.map((chip) => (
+            <button
+              className="shrink-0 rounded-full border border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] transition hover:border-[var(--primary)] hover:text-[var(--primary)] cursor-pointer"
+              key={chip}
+              onClick={() => submitMessage(chip)}
+              type="button"
             >
-              {messages.map((message) => (
-                <article
-                  className={`max-w-[90%] rounded-2xl p-3 text-sm leading-6 ${
-                    message.sender === "mother"
-                      ? "ml-auto rounded-tr-sm bg-cyan-800 text-white"
-                      : "rounded-tl-sm border border-slate-200 bg-white text-slate-800 shadow-sm"
-                  }`}
-                  key={message.id}
-                >
-                  {message.sender === "assistant" && (
-                    <p className="mb-1 text-xs font-bold text-cyan-800">
-                      {language.name}
-                    </p>
-                  )}
-                  <p className="whitespace-pre-wrap">{message.text}</p>
-                  {message.sender === "assistant" && (
-                    <button
-                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-cyan-800 hover:underline"
-                      onClick={() => speak(message.text)}
-                      type="button"
-                    >
-                      <span aria-hidden="true">🔊</span> Listen
-                    </button>
-                  )}
-                </article>
-              ))}
-            </div>
-
-            <div className="border-t border-slate-200 bg-white">
-              <p className="px-4 pt-3 text-xs leading-5 text-amber-900">
-                This scripted content is for general information, not diagnosis.
-                If you may be in danger, seek care now or call{" "}
-                <a className="font-bold underline" href="tel:112">
-                  112
-                </a>
-                .
-                <span className="mt-1 block text-slate-600">
-                  Voice questions are in English and may be processed by your
-                  browser&apos;s speech service.
-                </span>
-              </p>
-              <div className="flex gap-2 overflow-x-auto px-4 py-3">
-                {language.quickChips.map((chip) => (
-                  <button
-                    className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700 hover:border-cyan-700 hover:text-cyan-800"
-                    key={chip}
-                    onClick={() => submitMessage(chip)}
-                    type="button"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-              {audioNotice && (
-                <p role="status" className="px-4 pb-2 text-xs text-slate-600">
-                  {audioNotice}
-                </p>
-              )}
-              <form className="flex gap-2 p-4 pt-0" onSubmit={handleSubmit}>
-                <input
-                  aria-label="Ask MaamaCare a question"
-                  className="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-cyan-700 focus:ring-2 focus:ring-cyan-100"
-                  onChange={(event) => setDraft(event.target.value)}
-                  placeholder={language.placeholder}
-                  value={draft}
-                />
-                <button
-                  aria-label="Ask by voice in English"
-                  className="rounded-xl border border-slate-300 px-3 text-slate-700 hover:bg-slate-50"
-                  onClick={startVoiceInput}
-                  title="Speak a question in English"
-                  type="button"
-                >
-                  🎙️
-                </button>
-                <button
-                  className="rounded-xl bg-cyan-800 px-4 py-2 text-sm font-semibold text-white hover:bg-cyan-900 disabled:opacity-50"
-                  disabled={!draft.trim()}
-                  type="submit"
-                >
-                  Send
-                </button>
-              </form>
-            </div>
-          </section>
+              {chip}
+            </button>
+          ))}
         </div>
-      )}
+        {audioNotice && (
+          <p role="status" className="px-4 pb-2 text-xs text-[var(--muted-foreground)]">
+            {audioNotice}
+          </p>
+        )}
+        <form className="flex gap-2 p-4 pt-0" onSubmit={handleSubmit}>
+          <Input
+            aria-label="Ask MaamaCare a question"
+            className="flex-1"
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder={language.placeholder}
+            value={draft}
+          />
+          <Button
+            aria-label="Ask by voice in English"
+            onClick={startVoiceInput}
+            size="icon"
+            title="Speak a question in English"
+            type="button"
+            variant="outline"
+          >
+            <Microphone2 size={18} variant="Bulk" />
+          </Button>
+          <Button disabled={!draft.trim()} type="submit">
+            <Send2 size={16} variant="Bold" />
+            Send
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <section
+        aria-label="MaamaCare assistant"
+        className="flex min-h-[650px] w-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-sm)]"
+      >
+        {assistantBody}
+      </section>
+    );
+  }
+
+  return (
+    <>
+      <Button
+        aria-label="Open MaamaCare assistant"
+        className="fixed bottom-5 right-5 z-40 rounded-full px-5 py-3 shadow-[var(--shadow-md)]"
+        onClick={() => setIsOpen(true)}
+        size="lg"
+        type="button"
+      >
+        <Messages3 size={18} variant="Bulk" />
+        MaamaCare
+      </Button>
+
+      <Sheet
+        open={isOpen}
+        onOpenChange={(open) => {
+          if (!open) closeAssistant();
+          else setIsOpen(true);
+        }}
+      >
+        <SheetContent hideClose className="max-w-md p-0" side="right">
+          <SheetTitle className="sr-only">MaamaCare Assistant</SheetTitle>
+          {assistantBody}
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

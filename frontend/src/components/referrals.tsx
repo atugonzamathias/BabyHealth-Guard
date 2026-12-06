@@ -1,12 +1,26 @@
 "use client";
 
 import { useMemo, useState, type FormEvent } from "react";
+import { Activity, Add, Hospital, Printer, SearchNormal1, Warning2 } from "iconsax-reactjs";
+import { successMessage } from "@/lib/success-message";
 import {
   createReferralRecord,
   updateReferralStatus,
   type MotherProfile,
   type MotherScopedRecord,
 } from "@/lib/care-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 
 type Props = {
   mothers: MotherProfile[];
@@ -16,12 +30,10 @@ type Props = {
   facility: string;
 };
 
-const fieldClass =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-
 export function Referrals({ mothers, referrals, staffUid, staffName, facility }: Props) {
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
   const [motherUid, setMotherUid] = useState("");
   const [patientType, setPatientType] = useState<"mother" | "newborn">("mother");
   const [patientName, setPatientName] = useState("");
@@ -39,6 +51,12 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
   const activeCount = referrals.filter(
     (referral) => !["completed", "cancelled"].includes(status(referral)),
   ).length;
+  const emergencyCount = referrals.filter(
+    (item) =>
+      value(item.values.urgency) === "emergency" &&
+      !["completed", "cancelled"].includes(status(item)),
+  ).length;
+
   const visibleReferrals = useMemo(() => {
     const normalized = search.trim().toLowerCase();
     return referrals.filter((referral) => {
@@ -62,8 +80,7 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
     });
   }, [filter, referrals, search]);
 
-  const selectedMother =
-    mothers.find((mother) => mother.uid === motherUid) ?? null;
+  const selectedMother = mothers.find((mother) => mother.uid === motherUid) ?? null;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,12 +110,14 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
         notes: notes.trim(),
         staffUid,
       });
+      successMessage("Referral created.");
       setPatientName("");
       setReason("");
       setDestination("");
       setReceivingUnit("");
       setReceivingContact("");
       setNotes("");
+      setCreateOpen(false);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not create referral.");
     } finally {
@@ -111,6 +130,7 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
     setSavingId(referral.id);
     try {
       await updateReferralStatus(referral.motherUid, referral.id, nextStatus);
+      successMessage(`Referral marked ${nextStatus.replaceAll("_", " ")}.`);
     } catch (error) {
       setActionError(error instanceof Error ? error.message : "Could not update referral.");
     } finally {
@@ -149,32 +169,51 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
   }
 
   return (
-    <section className="space-y-5">
-      <header>
-        <h2 className="text-xl font-bold text-slate-900">Patient referrals</h2>
-        <p className="mt-1 text-sm text-slate-600">
-          Create, follow, and print maternal or newborn referral notes.
-        </p>
+    <section className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div>
+          <h2 className="text-2xl font-bold text-[var(--foreground)]">Patient referrals</h2>
+          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+            Create, track, and print maternal or newborn referral slips.
+          </p>
+        </div>
+        <Button onClick={() => setCreateOpen(true)} type="button">
+          <Add size={16} />
+          Create referral
+        </Button>
       </header>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric label="Total referrals" value={referrals.length} />
-        <Metric label="Active referrals" value={activeCount} />
-        <Metric label="Emergency referrals" value={referrals.filter((item) => value(item.values.urgency) === "emergency" && !["completed", "cancelled"].includes(status(item))).length} />
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric label="Total referrals" value={referrals.length} icon={<Hospital size={20} variant="Bulk" />} />
+        <Metric label="Active referrals" value={activeCount} icon={<Activity size={20} variant="Bulk" />} />
+        <Metric
+          label="Emergency referrals"
+          value={emergencyCount}
+          tone={emergencyCount > 0 ? "destructive" : "default"}
+          icon={<Warning2 size={20} variant="Bulk" />}
+        />
       </div>
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row">
-            <input
-              aria-label="Search referrals"
-              className={`${fieldClass} mt-0`}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search patient, reason, or destination"
-              type="search"
-              value={search}
-            />
-            <select
+
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border)]">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <SearchNormal1
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
+              />
+              <Input
+                aria-label="Search referrals"
+                className="pl-9"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search patient, reason, or destination"
+                type="search"
+                value={search}
+              />
+            </div>
+            <Select
               aria-label="Filter referrals"
-              className={`${fieldClass} mt-0 sm:max-w-48`}
+              className="sm:max-w-52"
               onChange={(event) => setFilter(event.target.value)}
               value={filter}
             >
@@ -184,52 +223,82 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
               <option value="in_transit">In transit</option>
               <option value="received">Received</option>
               <option value="completed">Completed</option>
-            </select>
+            </Select>
           </div>
-          {actionError && <p className="mx-4 mt-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{actionError}</p>}
+        </CardHeader>
+
+        <CardContent className="p-0">
+          {actionError && (
+            <p className="m-4 rounded-xl bg-[var(--destructive-soft)] p-3 text-sm text-[var(--destructive)]" role="alert">
+              {actionError}
+            </p>
+          )}
           {visibleReferrals.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">
-              {referrals.length === 0 ? "No referrals have been recorded." : "No referrals match this filter."}
+            <p className="p-8 text-center text-sm text-[var(--muted-foreground)]">
+              {referrals.length === 0
+                ? "No referrals have been recorded."
+                : "No referrals match this filter."}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-[var(--border)]">
               {visibleReferrals.map((referral) => {
                 const currentStatus = status(referral);
+                const urgencyVal = value(referral.values.urgency, "routine");
                 return (
-                  <li className="space-y-3 p-4" key={`${referral.motherUid}-${referral.id}`}>
+                  <li className="space-y-3 p-5 transition-colors hover:bg-[var(--muted)]" key={`${referral.motherUid}-${referral.id}`}>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-display text-base font-bold text-[var(--foreground)]">
                           {value(referral.values.patientName, referral.motherName)}
-                          <span className="ml-2 text-xs font-normal capitalize text-slate-500">
+                          <span className="ml-2 text-xs font-medium capitalize text-[var(--muted-foreground)]">
                             ({value(referral.values.patientType, "mother")})
                           </span>
                         </p>
-                        <p className="mt-1 text-sm text-slate-700">
-                          {value(referral.values.reason)} · {value(referral.values.destination)}
+                        <p className="mt-1 text-sm text-[var(--foreground)]">
+                          {value(referral.values.reason)} ·{" "}
+                          <span className="font-semibold text-[var(--primary)]">
+                            {value(referral.values.destination)}
+                          </span>
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-[var(--muted-foreground)]">
                           Mother profile: {referral.motherName}
                           {value(referral.values.receivingUnit)
                             ? ` · ${value(referral.values.receivingUnit)}`
                             : ""}
                         </p>
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${value(referral.values.urgency) === "emergency" ? "bg-rose-100 text-rose-800" : value(referral.values.urgency) === "urgent" ? "bg-amber-100 text-amber-800" : "bg-cyan-100 text-cyan-900"}`}>
-                        {value(referral.values.urgency, "routine")} · {currentStatus.replaceAll("_", " ")}
-                      </span>
+                      <Badge
+                        variant={
+                          urgencyVal === "emergency"
+                            ? "destructive"
+                            : urgencyVal === "urgent"
+                              ? "warning"
+                              : "default"
+                        }
+                        className="capitalize"
+                      >
+                        {urgencyVal} · {currentStatus.replaceAll("_", " ")}
+                      </Badge>
                     </div>
                     {value(referral.values.notes) && (
-                      <p className="text-sm text-slate-600">{value(referral.values.notes)}</p>
+                      <p className="text-sm text-[var(--muted-foreground)]">
+                        {value(referral.values.notes)}
+                      </p>
                     )}
-                    <div className="flex flex-wrap gap-2">
-                      <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50" onClick={() => printReferral(referral)} type="button">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        onClick={() => printReferral(referral)}
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                      >
+                        <Printer size={14} />
                         Print referral slip
-                      </button>
+                      </Button>
                       {currentStatus !== "completed" && currentStatus !== "cancelled" && (
-                        <select
+                        <Select
                           aria-label={`Update status for ${value(referral.values.patientName, referral.motherName)}`}
-                          className="rounded-lg border border-slate-300 px-2 py-1.5 text-xs"
+                          className="h-8 w-40 text-xs"
                           disabled={savingId === referral.id}
                           onChange={(event) => changeStatus(referral, event.target.value)}
                           value={currentStatus}
@@ -239,7 +308,7 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
                           <option value="received">Received</option>
                           <option value="completed">Completed</option>
                           <option value="cancelled">Cancelled</option>
-                        </select>
+                        </Select>
                       )}
                     </div>
                   </li>
@@ -247,75 +316,184 @@ export function Referrals({ mothers, referrals, staffUid, staffName, facility }:
               })}
             </ul>
           )}
-        </section>
+        </CardContent>
+      </Card>
 
-        <form className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={submit}>
-          <div>
-            <h3 className="font-semibold text-slate-900">Create referral</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-500">
-              Referral records are attached to a mother&apos;s profile for authorized staff.
-            </p>
-          </div>
-          <label className="block text-sm font-medium text-slate-700">
-            Mother profile
-            <select className={fieldClass} onChange={(event) => setMotherUid(event.target.value)} required value={motherUid}>
-              <option value="" disabled>Select a mother</option>
-              {mothers.map((mother) => <option key={mother.uid} value={mother.uid}>{mother.fullName}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Referred patient
-            <select className={fieldClass} onChange={(event) => setPatientType(event.target.value as "mother" | "newborn")} value={patientType}>
-              <option value="mother">Mother</option>
-              <option value="newborn">Newborn linked to mother</option>
-            </select>
-          </label>
-          {patientType === "newborn" && (
-            <label className="block text-sm font-medium text-slate-700">
-              Baby name / identifier
-              <input className={fieldClass} onChange={(event) => setPatientName(event.target.value)} required value={patientName} />
-            </label>
-          )}
-          <label className="block text-sm font-medium text-slate-700">
-            Reason for referral
-            <input className={fieldClass} onChange={(event) => setReason(event.target.value)} required value={reason} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Destination facility
-            <input className={fieldClass} onChange={(event) => setDestination(event.target.value)} required value={destination} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Receiving unit
-            <input className={fieldClass} onChange={(event) => setReceivingUnit(event.target.value)} value={receivingUnit} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Receiving facility contact
-            <input className={fieldClass} onChange={(event) => setReceivingContact(event.target.value)} type="tel" value={receivingContact} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Urgency
-            <select className={fieldClass} onChange={(event) => setUrgency(event.target.value as typeof urgency)} value={urgency}>
-              <option value="routine">Routine</option>
-              <option value="urgent">Urgent</option>
-              <option value="emergency">Emergency</option>
-            </select>
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Clinical notes
-            <textarea className={fieldClass} onChange={(event) => setNotes(event.target.value)} rows={3} value={notes} />
-          </label>
-          {formError && <p className="text-sm text-rose-700" role="alert">{formError}</p>}
-          <button className="w-full rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-900 disabled:opacity-60" disabled={isSaving || mothers.length === 0} type="submit">
-            {isSaving ? "Creating…" : "Create referral"}
-          </button>
-        </form>
-      </div>
+      {/* Create Referral Modal Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Create patient referral</DialogTitle>
+            <DialogDescription>
+              Referral records are attached to the mother&apos;s profile for authorized clinical staff.
+            </DialogDescription>
+          </DialogHeader>
+          <form className="space-y-4" onSubmit={submit}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-mother">Mother profile</Label>
+                <Select
+                  id="ref-mother"
+                  onChange={(event) => setMotherUid(event.target.value)}
+                  required
+                  value={motherUid}
+                >
+                  <option value="" disabled>
+                    Select a mother
+                  </option>
+                  {mothers.map((mother) => (
+                    <option key={mother.uid} value={mother.uid}>
+                      {mother.fullName}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-patient-type">Referred patient</Label>
+                <Select
+                  id="ref-patient-type"
+                  onChange={(event) =>
+                    setPatientType(event.target.value as "mother" | "newborn")
+                  }
+                  value={patientType}
+                >
+                  <option value="mother">Mother</option>
+                  <option value="newborn">Newborn linked to mother</option>
+                </Select>
+              </div>
+            </div>
+
+            {patientType === "newborn" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-baby-name">Baby name / identifier</Label>
+                <Input
+                  id="ref-baby-name"
+                  onChange={(event) => setPatientName(event.target.value)}
+                  required
+                  value={patientName}
+                />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ref-reason">Reason for referral</Label>
+              <Input
+                id="ref-reason"
+                onChange={(event) => setReason(event.target.value)}
+                required
+                value={reason}
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-dest">Destination facility</Label>
+                <Input
+                  id="ref-dest"
+                  onChange={(event) => setDestination(event.target.value)}
+                  required
+                  value={destination}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-unit">Receiving unit</Label>
+                <Input
+                  id="ref-unit"
+                  onChange={(event) => setReceivingUnit(event.target.value)}
+                  value={receivingUnit}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-contact">Receiving facility contact</Label>
+                <Input
+                  id="ref-contact"
+                  onChange={(event) => setReceivingContact(event.target.value)}
+                  type="tel"
+                  value={receivingContact}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="ref-urgency">Urgency</Label>
+                <Select
+                  id="ref-urgency"
+                  onChange={(event) =>
+                    setUrgency(event.target.value as typeof urgency)
+                  }
+                  value={urgency}
+                >
+                  <option value="routine">Routine</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="emergency">Emergency</option>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ref-notes">Clinical notes</Label>
+              <Textarea
+                id="ref-notes"
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                value={notes}
+              />
+            </div>
+
+            {formError && (
+              <p className="rounded-xl bg-[var(--destructive-soft)] p-3 text-sm text-[var(--destructive)]" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button
+                onClick={() => setCreateOpen(false)}
+                type="button"
+                variant="secondary"
+              >
+                Cancel
+              </Button>
+              <Button disabled={isSaving || mothers.length === 0} type="submit">
+                {isSaving ? "Creating…" : "Create referral"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
-function Metric({ label, value: count }: { label: string; value: number }) {
-  return <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{count}</p></div>;
+function Metric({
+  label,
+  value: count,
+  icon,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  tone?: "default" | "destructive";
+}) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted-foreground)]">
+        <span>{label}</span>
+        <span
+          className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+            tone === "destructive"
+              ? "bg-[var(--destructive-soft)] text-[var(--destructive)]"
+              : "bg-[var(--primary-soft)] text-[var(--primary)]"
+          }`}
+        >
+          {icon}
+        </span>
+      </div>
+      <p className="mt-2.5 text-2xl font-bold text-[var(--foreground)] bh-tabular">{count}</p>
+    </Card>
+  );
 }
 
 function value(raw: unknown, fallback = ""): string {

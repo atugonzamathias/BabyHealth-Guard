@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Activity, Add, ExportSquare, HeartTick, SearchNormal1, Warning2 } from "iconsax-reactjs";
+import { successMessage } from "@/lib/success-message";
 import {
   createNewbornRecord,
   updateNewbornCheckup,
@@ -9,6 +11,17 @@ import {
   type MotherProfile,
   type MotherScopedRecord,
 } from "@/lib/care-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 
 type Props = {
   mothers: MotherProfile[];
@@ -16,12 +29,10 @@ type Props = {
   staffUid: string;
 };
 
-const fieldClass =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-
 export function NewbornCare({ mothers, newborns, staffUid }: Props) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<MotherScopedRecord | null>(null);
   const [motherUid, setMotherUid] = useState("");
   const [name, setName] = useState("");
@@ -48,7 +59,7 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
       const matchesStatus =
         statusFilter === "all" ||
         (statusFilter === "attention" && status !== "normal") ||
-        (statusFilter === status);
+        statusFilter === status;
       const matchesQuery =
         !normalized ||
         [text(baby.values.name), baby.motherName, text(baby.values.community)]
@@ -58,6 +69,7 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
       return matchesStatus && matchesQuery;
     });
   }, [newborns, query, statusFilter]);
+
   const urgentCount = newborns.filter(
     (baby) => text(baby.values.status).toLowerCase() === "urgent",
   ).length;
@@ -92,6 +104,11 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
     setFormError("");
   }
 
+  function openNewRegistration() {
+    resetForm();
+    setFormOpen(true);
+  }
+
   function startCheckup(baby: MotherScopedRecord) {
     setCheckups([]);
     setCheckupsError("");
@@ -110,6 +127,7 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
     setFollowUpPriority(text(baby.values.status, "needs_review"));
     setNotes(text(baby.values.notes));
     setFormError("");
+    setFormOpen(true);
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -188,7 +206,9 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
           createdBy: staffUid,
         });
       }
+      successMessage("Newborn care record saved.");
       resetForm();
+      setFormOpen(false);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not save newborn record.");
     } finally {
@@ -198,7 +218,19 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
 
   function exportRegistry() {
     const rows = [
-      ["Baby", "Mother", "Age in days", "Weight kg", "Temperature C", "Breaths/min", "KMC hours today", "Feeding", "Cord status", "Immunization status", "Staff follow-up priority"],
+      [
+        "Baby",
+        "Mother",
+        "Age in days",
+        "Weight kg",
+        "Temperature C",
+        "Breaths/min",
+        "KMC hours today",
+        "Feeding",
+        "Cord status",
+        "Immunization status",
+        "Staff follow-up priority",
+      ],
       ...newborns.map((baby) => [
         text(baby.values.name),
         baby.motherName,
@@ -217,43 +249,65 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
   }
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <section className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Newborn care</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Track newborn checks, growth, feeding, cord care, KMC, and immunization with an audit history for each check.
+          <h2 className="text-2xl font-bold text-[var(--foreground)]">Newborn care</h2>
+          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+            Track newborn checks, growth, feeding, cord care, KMC, and immunization with full audit history.
           </p>
         </div>
-        <button
-          className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-white"
-          onClick={exportRegistry}
-          type="button"
-        >
-          Export newborn registry
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={exportRegistry} type="button" variant="outline">
+            <ExportSquare size={16} />
+            Export registry
+          </Button>
+          <Button onClick={openNewRegistration} type="button">
+            <Add size={16} />
+            Register newborn
+          </Button>
+        </div>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric label="Newborns registered" value={newborns.length} />
-        <Metric label="Need attention" value={urgentCount} />
-        <Metric label="Mothers with newborn records" value={new Set(newborns.map((baby) => baby.motherUid)).size} />
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Metric
+          label="Newborns registered"
+          value={newborns.length}
+          icon={<HeartTick size={20} variant="Bulk" />}
+        />
+        <Metric
+          label="Urgent follow-up"
+          value={urgentCount}
+          tone={urgentCount > 0 ? "destructive" : "default"}
+          icon={<Warning2 size={20} variant="Bulk" />}
+        />
+        <Metric
+          label="Mothers with newborn records"
+          value={new Set(newborns.map((baby) => baby.motherUid)).size}
+          icon={<Activity size={20} variant="Bulk" />}
+        />
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,0.8fr)]">
-        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row">
-            <input
-              aria-label="Search newborns"
-              className={`${fieldClass} mt-0`}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search baby, mother, or community"
-              type="search"
-              value={query}
-            />
-            <select
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border)]">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <SearchNormal1
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted-foreground)]"
+              />
+              <Input
+                aria-label="Search newborns"
+                className="pl-9"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search baby, mother, or community"
+                type="search"
+                value={query}
+              />
+            </div>
+            <Select
               aria-label="Filter newborns by status"
-              className={`${fieldClass} mt-0 sm:max-w-48`}
+              className="sm:max-w-52"
               onChange={(event) => setStatusFilter(event.target.value)}
               value={statusFilter}
             >
@@ -262,214 +316,366 @@ export function NewbornCare({ mothers, newborns, staffUid }: Props) {
               <option value="urgent">Urgent</option>
               <option value="routine">Routine</option>
               <option value="needs_review">Needs review</option>
-            </select>
+            </Select>
           </div>
+        </CardHeader>
+
+        <CardContent className="p-0">
           {visibleNewborns.length === 0 ? (
-            <p className="p-5 text-sm text-slate-500">
+            <p className="p-8 text-center text-sm text-[var(--muted-foreground)]">
               {newborns.length === 0
                 ? "No newborn records yet. Register a baby to start tracking care."
                 : "No newborns match your search or filter."}
             </p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-[var(--border)]">
               {visibleNewborns.map((baby) => {
                 const age = ageDays(baby.values.birthDate);
                 const status = text(baby.values.status, "normal");
                 return (
                   <li
-                    className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 p-5 transition-colors hover:bg-[var(--muted)] sm:flex-row sm:items-center"
                     key={`${baby.motherUid}-${baby.id}`}
                   >
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        {text(baby.values.name, "Newborn")}
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-display text-base font-bold text-[var(--foreground)]">
+                          {text(baby.values.name, "Newborn")}
+                        </p>
+                        <Badge
+                          variant={
+                            status === "urgent"
+                              ? "destructive"
+                              : status === "attention" || status === "needs_review"
+                                ? "warning"
+                                : "success"
+                          }
+                          className="capitalize"
+                        >
+                          {status.replaceAll("_", " ")}
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-[var(--foreground)]">
+                        Mother: <span className="font-semibold">{baby.motherName}</span> ·{" "}
+                        {age === null ? "Age unknown" : `Day ${age}`}
                       </p>
-                      <p className="mt-1 text-sm text-slate-600">
-                        Mother: {baby.motherName} · {age === null ? "Age unknown" : `Day ${age}`}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="font-mono text-xs text-[var(--muted-foreground)] bh-tabular">
                         Weight {text(baby.values.currentWeightKg, "—")} kg · Temp{" "}
                         {text(baby.values.temperatureC, "—")}°C · Breaths{" "}
                         {text(baby.values.respiratoryRate, "—")}/min
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="text-xs text-[var(--muted-foreground)]">
                         Feeding: {text(baby.values.feeding, "Not recorded").replaceAll("_", " ")} ·
-                        {" "}Cord: {text(baby.values.cordStatus, "Not recorded")}
-                      </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        KMC today: {text(baby.values.kmcHours, "—")} hrs · Immunizations:{" "}
-                        {text(baby.values.immunizationStatus, "Not recorded").replaceAll("_", " ")}
+                        Cord: {text(baby.values.cordStatus, "Not recorded")} · KMC today:{" "}
+                        {text(baby.values.kmcHours, "—")} hrs
                         {age !== null ? ` · ${nextNewbornMilestone(age)}` : ""}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
+                      <p className="text-xs text-[var(--muted-foreground)]">
                         Last check: {formatRecordDate(baby.values.lastCheckedAt ?? baby.values.createdAt)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${status === "urgent" ? "bg-rose-100 text-rose-800" : status === "attention" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
-                        {status}
-                      </span>
-                      <button
-                        className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        onClick={() => startCheckup(baby)}
-                        type="button"
-                      >
-                        Record check
-                      </button>
-                    </div>
+                    <Button
+                      onClick={() => startCheckup(baby)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Record check
+                    </Button>
                   </li>
                 );
               })}
             </ul>
           )}
-        </section>
+        </CardContent>
+      </Card>
 
-        <form className="space-y-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={save}>
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h3 className="font-semibold text-slate-900">
-                {editing ? "Record newborn check" : "Register newborn"}
-              </h3>
-              <p className="mt-1 text-xs text-slate-500">
-                Measurements are recorded without automated clinical interpretation. Choose a follow-up priority using your local clinical protocol.
-              </p>
-            </div>
-            {editing && (
-              <button className="text-xs font-semibold text-cyan-800" onClick={resetForm} type="button">
-                New baby
-              </button>
-            )}
-          </div>
-          {!editing && (
-            <>
-              <label className="block text-sm font-medium text-slate-700">
-                Mother
-                <select className={fieldClass} onChange={(event) => setMotherUid(event.target.value)} required value={motherUid}>
-                  <option value="" disabled>Select a mother</option>
-                  {mothers.map((mother) => <option key={mother.uid} value={mother.uid}>{mother.fullName}</option>)}
-                </select>
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Baby name / identification
-                <input className={fieldClass} onChange={(event) => setName(event.target.value)} required value={name} />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block text-sm font-medium text-slate-700">
-                  Date of birth
-                  <input className={fieldClass} max={new Date().toISOString().slice(0, 10)} onChange={(event) => setBirthDate(event.target.value)} required type="date" value={birthDate} />
-                </label>
-                <label className="block text-sm font-medium text-slate-700">
-                  Birth weight (kg)
-                  <input className={fieldClass} min="0.1" onChange={(event) => setBirthWeight(event.target.value)} step="0.01" type="number" value={birthWeight} />
-                </label>
-              </div>
-            </>
-          )}
-          <label className="block text-sm font-medium text-slate-700">
-            Staff-assigned follow-up priority
-            <select
-              className={fieldClass}
-              onChange={(event) => setFollowUpPriority(event.target.value)}
-              value={followUpPriority}
-            >
-              <option value="needs_review">Needs review</option>
-              <option value="routine">Routine follow-up</option>
-              <option value="attention">Priority follow-up</option>
-              <option value="urgent">Urgent staff follow-up</option>
-            </select>
-          </label>
-          {editing && (
-            <>
-              <p className="rounded-lg bg-cyan-50 p-3 text-sm text-cyan-950">
-                {name} · {editing.motherName}
-              </p>
-              <div className="rounded-lg border border-slate-200 p-3">
-                <h4 className="text-sm font-semibold text-slate-800">Check-up history</h4>
-                {checkupsError ? (
-                  <p className="mt-2 text-xs text-rose-700" role="alert">{checkupsError}</p>
-                ) : checkups.length === 0 ? (
-                  <p className="mt-2 text-xs text-slate-500">No prior check-up entries.</p>
-                ) : (
-                  <ul className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-                    {checkups.map((checkup) => (
-                      <li className="border-t border-slate-100 pt-2 text-xs text-slate-600" key={checkup.id}>
-                        {formatRecordDate(checkup.values.recordedAt)} ·{" "}
-                        {text(checkup.values.currentWeightKg, "—")} kg ·{" "}
-                        {text(checkup.values.temperatureC, "—")}°C ·{" "}
-                        {text(checkup.values.respiratoryRate, "—")} breaths/min
-                      </li>
+      {/* Slide-over Sheet for Registering / Recording Newborn Checkup */}
+      <Sheet
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) resetForm();
+        }}
+      >
+        <SheetContent className="max-w-lg overflow-y-auto p-0" side="right">
+          <SheetHeader>
+            <SheetTitle>
+              {editing ? "Record newborn check" : "Register newborn"}
+            </SheetTitle>
+            <SheetDescription>
+              Measurements are recorded without automated clinical interpretation. Choose follow-up priority per local protocol.
+            </SheetDescription>
+          </SheetHeader>
+
+          <form className="space-y-4 p-6" onSubmit={save}>
+            {!editing && (
+              <>
+                <div className="space-y-1.5">
+                  <Label htmlFor="nb-mother">Mother</Label>
+                  <Select
+                    id="nb-mother"
+                    onChange={(event) => setMotherUid(event.target.value)}
+                    required
+                    value={motherUid}
+                  >
+                    <option value="" disabled>
+                      Select a mother
+                    </option>
+                    {mothers.map((mother) => (
+                      <option key={mother.uid} value={mother.uid}>
+                        {mother.fullName}
+                      </option>
                     ))}
-                  </ul>
-                )}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="nb-name">Baby name / identification</Label>
+                  <Input
+                    id="nb-name"
+                    onChange={(event) => setName(event.target.value)}
+                    required
+                    value={name}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="nb-dob">Date of birth</Label>
+                    <Input
+                      id="nb-dob"
+                      max={new Date().toISOString().slice(0, 10)}
+                      onChange={(event) => setBirthDate(event.target.value)}
+                      required
+                      type="date"
+                      value={birthDate}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="nb-bweight">Birth weight (kg)</Label>
+                    <Input
+                      id="nb-bweight"
+                      min="0.1"
+                      onChange={(event) => setBirthWeight(event.target.value)}
+                      step="0.01"
+                      type="number"
+                      value={birthWeight}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {editing && (
+              <div className="space-y-3">
+                <div className="rounded-xl border border-[color-mix(in_oklch,var(--primary)_22%,transparent)] bg-[var(--primary-soft)] p-3.5 text-sm font-semibold text-[var(--primary)]">
+                  {name} · {editing.motherName}
+                </div>
+                <Card className="p-3.5">
+                  <CardTitle className="text-xs uppercase tracking-wider text-[var(--muted-foreground)]">
+                    Check-up history
+                  </CardTitle>
+                  <CardDescription className="mt-1">
+                    {checkupsError ? (
+                      <span className="text-[var(--destructive)]">{checkupsError}</span>
+                    ) : checkups.length === 0 ? (
+                      "No prior check-up entries."
+                    ) : (
+                      <ul className="mt-2 max-h-36 space-y-1.5 overflow-y-auto">
+                        {checkups.map((checkup) => (
+                          <li
+                            className="border-t border-[var(--border)] pt-1.5 font-mono text-xs text-[var(--foreground)]"
+                            key={checkup.id}
+                          >
+                            {formatRecordDate(checkup.values.recordedAt)} ·{" "}
+                            {text(checkup.values.currentWeightKg, "—")} kg ·{" "}
+                            {text(checkup.values.temperatureC, "—")}°C ·{" "}
+                            {text(checkup.values.respiratoryRate, "—")}/min
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </CardDescription>
+                </Card>
               </div>
-            </>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-medium text-slate-700">
-              Current weight (kg)
-              <input className={fieldClass} min="0.1" onChange={(event) => setWeight(event.target.value)} step="0.01" type="number" value={weight} />
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Temperature (°C)
-              <input className={fieldClass} max="45" min="30" onChange={(event) => setTemperature(event.target.value)} step="0.1" type="number" value={temperature} />
-            </label>
-          </div>
-          <label className="block text-sm font-medium text-slate-700">
-            Respiratory rate (breaths/min)
-            <input className={fieldClass} min="1" onChange={(event) => setRespiratoryRate(event.target.value)} type="number" value={respiratoryRate} />
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Kangaroo Mother Care today (hours)
-            <input className={fieldClass} max="24" min="0" onChange={(event) => setKmcHours(event.target.value)} step="0.5" type="number" value={kmcHours} />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-medium text-slate-700">
-              Feeding
-              <select className={fieldClass} onChange={(event) => setFeeding(event.target.value)} value={feeding}>
-                <option value="exclusive_breastfeeding">Breastfeeding</option>
-                <option value="mixed_feeding">Mixed feeding</option>
-                <option value="formula">Formula</option>
-                <option value="not_assessed">Not assessed</option>
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-slate-700">
-              Cord status
-              <select className={fieldClass} onChange={(event) => setCordStatus(event.target.value)} value={cordStatus}>
-                <option value="normal">Normal</option>
+            )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="nb-priority">Staff-assigned follow-up priority</Label>
+              <Select
+                id="nb-priority"
+                onChange={(event) => setFollowUpPriority(event.target.value)}
+                value={followUpPriority}
+              >
                 <option value="needs_review">Needs review</option>
-                <option value="not_assessed">Not assessed</option>
-              </select>
-            </label>
-          </div>
-          <label className="block text-sm font-medium text-slate-700">
-            Newborn immunizations
-            <select className={fieldClass} onChange={(event) => setImmunizationStatus(event.target.value)} value={immunizationStatus}>
-              <option value="not_recorded">Not recorded</option>
-              <option value="due">Due / follow-up needed</option>
-              <option value="bcg_opv0_recorded">BCG and OPV-0 recorded</option>
-              <option value="review_required">Review immunization card</option>
-            </select>
-          </label>
-          <label className="block text-sm font-medium text-slate-700">
-            Care notes
-            <textarea className={fieldClass} onChange={(event) => setNotes(event.target.value)} rows={3} value={notes} />
-          </label>
-          {formError && <p className="text-sm text-rose-700" role="alert">{formError}</p>}
-          <button className="w-full rounded-lg bg-cyan-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-900 disabled:opacity-60" disabled={isSaving || (!editing && mothers.length === 0)} type="submit">
-            {isSaving ? "Saving…" : editing ? "Save check-up" : "Register baby"}
-          </button>
-        </form>
-      </div>
+                <option value="routine">Routine follow-up</option>
+                <option value="attention">Priority follow-up</option>
+                <option value="urgent">Urgent staff follow-up</option>
+              </Select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-weight">Current weight (kg)</Label>
+                <Input
+                  id="nb-weight"
+                  min="0.1"
+                  onChange={(event) => setWeight(event.target.value)}
+                  step="0.01"
+                  type="number"
+                  value={weight}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-temp">Temperature (°C)</Label>
+                <Input
+                  id="nb-temp"
+                  max="45"
+                  min="30"
+                  onChange={(event) => setTemperature(event.target.value)}
+                  step="0.1"
+                  type="number"
+                  value={temperature}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-rr">Resp. rate (breaths/min)</Label>
+                <Input
+                  id="nb-rr"
+                  min="1"
+                  onChange={(event) => setRespiratoryRate(event.target.value)}
+                  type="number"
+                  value={respiratoryRate}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-kmc">KMC today (hours)</Label>
+                <Input
+                  id="nb-kmc"
+                  max="24"
+                  min="0"
+                  onChange={(event) => setKmcHours(event.target.value)}
+                  step="0.5"
+                  type="number"
+                  value={kmcHours}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-feeding">Feeding</Label>
+                <Select
+                  id="nb-feeding"
+                  onChange={(event) => setFeeding(event.target.value)}
+                  value={feeding}
+                >
+                  <option value="exclusive_breastfeeding">Breastfeeding</option>
+                  <option value="mixed_feeding">Mixed feeding</option>
+                  <option value="formula">Formula</option>
+                  <option value="not_assessed">Not assessed</option>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="nb-cord">Cord status</Label>
+                <Select
+                  id="nb-cord"
+                  onChange={(event) => setCordStatus(event.target.value)}
+                  value={cordStatus}
+                >
+                  <option value="normal">Normal</option>
+                  <option value="needs_review">Needs review</option>
+                  <option value="not_assessed">Not assessed</option>
+                </Select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="nb-imm">Newborn immunizations</Label>
+              <Select
+                id="nb-imm"
+                onChange={(event) => setImmunizationStatus(event.target.value)}
+                value={immunizationStatus}
+              >
+                <option value="not_recorded">Not recorded</option>
+                <option value="due">Due / follow-up needed</option>
+                <option value="bcg_opv0_recorded">BCG and OPV-0 recorded</option>
+                <option value="review_required">Review immunization card</option>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="nb-notes">Care notes</Label>
+              <Textarea
+                id="nb-notes"
+                onChange={(event) => setNotes(event.target.value)}
+                rows={3}
+                value={notes}
+              />
+            </div>
+
+            {formError && (
+              <p className="rounded-xl bg-[var(--destructive-soft)] p-3 text-sm text-[var(--destructive)]" role="alert">
+                {formError}
+              </p>
+            )}
+
+            <div className="flex gap-2 pt-2">
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  setFormOpen(false);
+                  resetForm();
+                }}
+                type="button"
+                variant="secondary"
+              >
+                Cancel
+              </Button>
+              <Button
+                className="flex-1"
+                disabled={isSaving || (!editing && mothers.length === 0)}
+                type="submit"
+              >
+                {isSaving ? "Saving…" : editing ? "Save check-up" : "Register baby"}
+              </Button>
+            </div>
+          </form>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({
+  label,
+  value,
+  icon,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  tone?: "default" | "destructive";
+}) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
-    </div>
+    <Card className="p-5">
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted-foreground)]">
+        <span>{label}</span>
+        <span
+          className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+            tone === "destructive"
+              ? "bg-[var(--destructive-soft)] text-[var(--destructive)]"
+              : "bg-[var(--primary-soft)] text-[var(--primary)]"
+          }`}
+        >
+          {icon}
+        </span>
+      </div>
+      <p className="mt-2.5 text-2xl font-bold text-[var(--foreground)] bh-tabular">{value}</p>
+    </Card>
   );
 }
 

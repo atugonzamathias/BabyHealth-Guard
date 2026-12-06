@@ -1,11 +1,24 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CalendarTick, Chart2, ExportSquare, Hospital, People, Printer, Warning2 } from "iconsax-reactjs";
 import type {
   AppointmentRecord,
   MotherProfile,
   MotherScopedRecord,
 } from "@/lib/care-data";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type Props = {
   mothers: MotherProfile[];
@@ -24,6 +37,7 @@ export function Reports({ mothers, newborns, referrals, appointments, facility }
       end: new Date(year, selectedMonth, 1),
     };
   }, [month]);
+
   const periodAppointments = appointments.filter((appointment) => {
     const date = asDate(appointment.values.scheduledAt);
     return date !== null && date >= period.start && date < period.end;
@@ -41,8 +55,12 @@ export function Reports({ mothers, newborns, referrals, appointments, facility }
   });
   const highRiskMothers = mothers.filter((mother) => {
     const status = `${mother.maternalStatus} ${mother.conditions.join(" ")}`.toLowerCase();
-    return status.includes("high risk") || status.includes("hypertension") ||
-      status.includes("preeclampsia") || status.includes("anemia");
+    return (
+      status.includes("high risk") ||
+      status.includes("hypertension") ||
+      status.includes("preeclampsia") ||
+      status.includes("anemia")
+    );
   }).length;
   const completionRate = periodAppointments.length
     ? Math.round((completedAppointments / periodAppointments.length) * 100)
@@ -77,117 +95,259 @@ export function Reports({ mothers, newborns, referrals, appointments, facility }
   }
 
   return (
-    <section className="space-y-5">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <section className="space-y-6">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Reporting &amp; analytics</h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Summary indicators calculated from the live Firebase care records.
+          <h2 className="text-2xl font-bold text-[var(--foreground)]">Reporting &amp; analytics</h2>
+          <p className="mt-1 text-sm text-[var(--muted-foreground)]">
+            Operational indicators calculated from live Firebase care records.
           </p>
         </div>
-        <div className="flex gap-2">
-          <label className="sr-only" htmlFor="report-month">Reporting month</label>
-          <input
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+        <div className="flex flex-wrap gap-2">
+          <label className="sr-only" htmlFor="report-month">
+            Reporting month
+          </label>
+          <Input
+            className="w-44"
             id="report-month"
             onChange={(event) => setMonth(event.target.value)}
             type="month"
             value={month}
           />
-          <button className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" onClick={() => window.print()} type="button">
+          <Button onClick={() => window.print()} type="button" variant="outline">
+            <Printer size={16} />
             Print
-          </button>
-          <button className="rounded-lg bg-cyan-800 px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-900" onClick={exportReport} type="button">
+          </Button>
+          <Button onClick={exportReport} type="button">
+            <ExportSquare size={16} />
             Export CSV
-          </button>
+          </Button>
         </div>
       </header>
 
-      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-950">
-        These are operational summaries, not validated Ministry of Health/HMIS submissions or clinical diagnoses. Review source records before using figures for official reporting.
-      </p>
+      <div className="rounded-xl border border-[color-mix(in_oklch,var(--warning)_32%,transparent)] bg-[var(--warning-soft)] p-3.5 text-xs leading-5 text-[var(--foreground)]">
+        These are operational summaries, not validated Ministry of Health/HMIS submissions or clinical diagnoses. Review source records before official reporting.
+      </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Registered mothers" value={mothers.length} detail="Current registry" />
-        <Metric label="Risk indicators" value={highRiskMothers} detail="Derived from profile text fields" />
-        <Metric label="Visits this month" value={periodAppointments.length} detail={`${completedAppointments} completed · ${completionRate}%`} />
-        <Metric label="Referrals this month" value={periodReferrals.length} detail={`${urgentNewborns} newborns currently flagged urgent`} />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric
+          label="Registered mothers"
+          value={mothers.length}
+          detail="Current registry"
+          icon={<People size={20} variant="Bulk" />}
+        />
+        <Metric
+          label="Risk indicators"
+          value={highRiskMothers}
+          detail="Derived from profile fields"
+          icon={<Warning2 size={20} variant="Bulk" />}
+        />
+        <Metric
+          label="Visits this month"
+          value={periodAppointments.length}
+          detail={`${completedAppointments} completed · ${completionRate}%`}
+          icon={<CalendarTick size={20} variant="Bulk" />}
+        />
+        <Metric
+          label="Referrals this month"
+          value={periodReferrals.length}
+          detail={`${urgentNewborns} newborns flagged urgent`}
+          icon={<Hospital size={20} variant="Bulk" />}
+        />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="font-semibold text-slate-900">Maternal care activity</h3>
-          <p className="mt-1 text-sm text-slate-500">{monthLabel(month)}</p>
-          <div className="mt-5 space-y-4">
-            <Progress label="Appointment completion" count={completedAppointments} total={periodAppointments.length} color="bg-cyan-700" />
-            <Progress label="Open referrals" count={referrals.filter((item) => !["completed", "cancelled"].includes(stringValue(item.values.status).toLowerCase())).length} total={referrals.length} color="bg-amber-500" />
-            <Progress label="Mothers with recorded phone" count={mothers.filter((mother) => mother.phone.trim()).length} total={mothers.length} color="bg-emerald-600" />
-          </div>
-        </section>
-        <section className="rounded-xl border border-slate-200 bg-white p-5">
-          <h3 className="font-semibold text-slate-900">Newborn care activity</h3>
-          <p className="mt-1 text-sm text-slate-500">{monthLabel(month)}</p>
-          <dl className="mt-5 grid grid-cols-2 gap-4">
-            <ReportValue label="Registered this month" value={periodNewborns.length} />
-            <ReportValue label="Currently monitored" value={newborns.length} />
-            <ReportValue label="Attention flags" value={newborns.filter((baby) => ["attention", "urgent"].includes(stringValue(baby.values.status).toLowerCase())).length} />
-            <ReportValue label="Urgent flags" value={urgentNewborns} />
-          </dl>
-        </section>
+        <Card>
+          <CardHeader className="border-b border-[var(--border)]">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Maternal care activity</CardTitle>
+                <CardDescription>{monthLabel(month)}</CardDescription>
+              </div>
+              <Chart2 size={20} variant="Bulk" className="text-[var(--primary)]" />
+            </div>
+          </CardHeader>
+          <CardContent className="pt-5 space-y-4">
+            <Progress
+              label="Appointment completion"
+              count={completedAppointments}
+              total={periodAppointments.length}
+              color="bg-[var(--primary)]"
+            />
+            <Progress
+              label="Open referrals"
+              count={
+                referrals.filter(
+                  (item) => !["completed", "cancelled"].includes(stringValue(item.values.status).toLowerCase()),
+                ).length
+              }
+              total={referrals.length}
+              color="bg-[var(--accent-warm)]"
+            />
+            <Progress
+              label="Mothers with recorded phone"
+              count={mothers.filter((mother) => mother.phone.trim()).length}
+              total={mothers.length}
+              color="bg-[var(--success)]"
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="border-b border-[var(--border)]">
+            <CardTitle>Newborn care activity</CardTitle>
+            <CardDescription>{monthLabel(month)}</CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5">
+            <dl className="grid grid-cols-2 gap-3">
+              <ReportValue label="Registered this month" value={periodNewborns.length} />
+              <ReportValue label="Currently monitored" value={newborns.length} />
+              <ReportValue
+                label="Attention flags"
+                value={
+                  newborns.filter((baby) =>
+                    ["attention", "urgent"].includes(stringValue(baby.values.status).toLowerCase()),
+                  ).length
+                }
+              />
+              <ReportValue label="Urgent flags" value={urgentNewborns} />
+            </dl>
+          </CardContent>
+        </Card>
       </div>
 
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="border-b border-slate-200 p-4">
-          <h3 className="font-semibold text-slate-900">Appointment activity</h3>
-        </div>
-        {periodAppointments.length === 0 ? (
-          <p className="p-5 text-sm text-slate-500">No appointments are scheduled in this reporting period.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-4 py-3">Mother</th>
-                  <th className="px-4 py-3">Visit</th>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {periodAppointments.slice(0, 100).map((appointment) => (
-                  <tr key={`${appointment.motherUid}-${appointment.id}`}>
-                    <td className="px-4 py-3 font-medium text-slate-800">{appointment.motherName}</td>
-                    <td className="px-4 py-3 text-slate-600">{stringValue(appointment.values.type, "Clinic visit")}</td>
-                    <td className="px-4 py-3 text-slate-600">{asDate(appointment.values.scheduledAt)?.toLocaleString() ?? "Not recorded"}</td>
-                    <td className="px-4 py-3 capitalize text-slate-600">{stringValue(appointment.values.status, "scheduled").replaceAll("_", " ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {periodAppointments.length > 100 && <p className="p-3 text-xs text-slate-500">Showing first 100 appointments. CSV export includes the aggregate indicators.</p>}
-          </div>
-        )}
-      </section>
+      <Card className="overflow-hidden">
+        <CardHeader className="border-b border-[var(--border)]">
+          <CardTitle>Appointment activity</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {periodAppointments.length === 0 ? (
+            <p className="p-8 text-center text-sm text-[var(--muted-foreground)]">
+              No appointments are scheduled in this reporting period.
+            </p>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead>Mother</TableHead>
+                    <TableHead>Visit</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {periodAppointments.slice(0, 100).map((appointment) => {
+                    const statusVal = stringValue(appointment.values.status, "scheduled").toLowerCase();
+                    return (
+                      <TableRow key={`${appointment.motherUid}-${appointment.id}`}>
+                        <TableCell className="font-semibold text-[var(--foreground)]">
+                          {appointment.motherName}
+                        </TableCell>
+                        <TableCell className="text-[var(--muted-foreground)]">
+                          {stringValue(appointment.values.type, "Clinic visit")}
+                        </TableCell>
+                        <TableCell className="text-[var(--muted-foreground)]">
+                          {asDate(appointment.values.scheduledAt)?.toLocaleString() ?? "Not recorded"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge
+                            variant={
+                              statusVal === "completed"
+                                ? "success"
+                                : statusVal === "cancelled"
+                                  ? "destructive"
+                                  : "default"
+                            }
+                            className="capitalize"
+                          >
+                            {statusVal.replaceAll("_", " ")}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+              {periodAppointments.length > 100 && (
+                <p className="border-t border-[var(--border)] p-3 text-xs text-[var(--muted-foreground)]">
+                  Showing first 100 appointments. CSV export includes the aggregate indicators.
+                </p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
     </section>
   );
 }
 
-function Metric({ label, value, detail }: { label: string; value: number; detail: string }) {
-  return <div className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-bold text-slate-900">{value}</p><p className="mt-1 text-xs text-slate-500">{detail}</p></div>;
+function Metric({
+  label,
+  value,
+  detail,
+  icon,
+}: {
+  label: string;
+  value: number;
+  detail: string;
+  icon: React.ReactNode;
+}) {
+  return (
+    <Card className="p-5">
+      <div className="flex items-center justify-between text-xs font-semibold text-[var(--muted-foreground)]">
+        <span>{label}</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--primary-soft)] text-[var(--primary)]">
+          {icon}
+        </span>
+      </div>
+      <p className="mt-2.5 text-2xl font-bold text-[var(--foreground)] bh-tabular">{value}</p>
+      <p className="mt-1 text-xs text-[var(--muted-foreground)]">{detail}</p>
+    </Card>
+  );
 }
 
-function Progress({ label, count, total, color }: { label: string; count: number; total: number; color: string }) {
+function Progress({
+  label,
+  count,
+  total,
+  color,
+}: {
+  label: string;
+  count: number;
+  total: number;
+  color: string;
+}) {
   const percent = total ? Math.round((count / total) * 100) : 0;
-  return <div><div className="mb-1.5 flex justify-between gap-3 text-sm"><span className="text-slate-700">{label}</span><span className="font-semibold text-slate-800">{count}/{total} · {percent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${color}`} style={{ width: `${percent}%` }} /></div></div>;
+  return (
+    <div>
+      <div className="mb-1.5 flex justify-between gap-3 text-sm">
+        <span className="text-[var(--foreground)]">{label}</span>
+        <span className="font-mono text-xs font-semibold text-[var(--foreground)] bh-tabular">
+          {count}/{total} · {percent}%
+        </span>
+      </div>
+      <div className="h-2.5 overflow-hidden rounded-full bg-[var(--muted)]">
+        <div className={`h-full rounded-full transition-all ${color}`} style={{ width: `${percent}%` }} />
+      </div>
+    </div>
+  );
 }
 
 function ReportValue({ label, value }: { label: string; value: number }) {
-  return <div className="rounded-lg bg-slate-50 p-3"><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 text-xl font-bold text-slate-900">{value}</dd></div>;
+  return (
+    <div className="rounded-xl border border-[var(--border)] bg-[var(--muted)] p-3.5">
+      <dt className="text-xs font-medium text-[var(--muted-foreground)]">{label}</dt>
+      <dd className="mt-1 text-xl font-bold text-[var(--foreground)] bh-tabular">{value}</dd>
+    </div>
+  );
 }
 
 function monthLabel(value: string): string {
   const date = new Date(`${value}-01T12:00:00`);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString(undefined, { month: "long", year: "numeric" });
 }
 
 function stringValue(value: unknown, fallback = ""): string {

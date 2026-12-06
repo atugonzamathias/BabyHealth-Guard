@@ -108,3 +108,15 @@ firebase deploy --only firestore:rules,firestore:indexes
 The Firestore rules remain role-scoped for health-data privacy. Do not replace them
 with a catch-all authenticated read/write rule: mothers and staff must not be able
 to access every user's records.
+
+## Local test login
+
+For local development, set `NEXT_PUBLIC_USE_FIREBASE_EMULATORS=true` and use
+project ID `demo-babyhealth-guard` in `frontend/.env.local`. Set server variables
+`FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099` and
+`FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`.
+Start `firebase emulators:start --only auth,firestore --project demo-babyhealth-guard`
+from the repository root, then run `node scripts/seed-local.cjs`.
+The local-only account is `admin@babyhealth.test` / `LocalBabyHealth2026!`.
+Run `npm run dev` in `frontend` and open localhost:3000 on the same computer.
+Emulator data is temporary; rerun the seed after restarting the emulators.

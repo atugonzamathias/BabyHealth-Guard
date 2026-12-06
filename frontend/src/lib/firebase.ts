@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { getAuth, connectAuthEmulator } from "firebase/auth";
+import { getFirestore, connectFirestoreEmulator } from "firebase/firestore";
 
 function requiredEnv(name: string, value: string | undefined): string {
   if (!value) {
@@ -22,10 +22,7 @@ const firebaseConfig = {
     "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
     process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
   ),
-  storageBucket: requiredEnv(
-    "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET",
-    process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-  ),
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: requiredEnv(
     "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID",
     process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
@@ -40,3 +37,12 @@ export const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getA
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
+
+if (process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true") {
+  const state = globalThis as typeof globalThis & { babyHealthEmulatorsConnected?: boolean };
+  if (!state.babyHealthEmulatorsConnected) {
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectFirestoreEmulator(db, "127.0.0.1", 8080);
+    state.babyHealthEmulatorsConnected = true;
+  }
+}

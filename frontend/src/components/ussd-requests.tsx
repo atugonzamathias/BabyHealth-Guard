@@ -1,7 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { MessageText1, Refresh, TickCircle } from "iconsax-reactjs";
+import { successMessage } from "@/lib/success-message";
 import { auth } from "@/lib/firebase";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input, Label, Select } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 type UssdRequest = {
   id: string;
@@ -90,10 +112,14 @@ export function UssdRequests() {
       type: entry.appointmentType || "Not specified",
       scheduledAt: defaultDate(),
       clinic: entry.clinic,
-      agenda: entry.requestType === "reschedule" ? "Rescheduled visit requested by mother via USSD." : "",
+      agenda:
+        entry.requestType === "reschedule"
+          ? "Rescheduled visit requested by mother via USSD."
+          : "",
       reminderEnabled: true,
       reminderMinutes: 60,
     });
+    setDeclineReason("");
     setError("");
   }
 
@@ -120,8 +146,11 @@ export function UssdRequests() {
       setRequests((current) => current.filter((entry) => entry.id !== selected.id));
       setSelected(null);
       setNotice("Visit scheduled and confirmation SMS sent.");
+      successMessage("Visit scheduled and confirmation SMS sent.");
     } catch (approvalError) {
-      setError(approvalError instanceof Error ? approvalError.message : "Could not schedule the visit.");
+      setError(
+        approvalError instanceof Error ? approvalError.message : "Could not schedule the visit.",
+      );
     } finally {
       setPendingId("");
     }
@@ -151,75 +180,220 @@ export function UssdRequests() {
       setSelected(null);
       setDeclineReason("");
       setNotice("Request declined and the mother was notified.");
+      successMessage("Request declined and the mother was notified.");
     } catch (declineError) {
-      setError(declineError instanceof Error ? declineError.message : "Could not decline the request.");
+      setError(
+        declineError instanceof Error ? declineError.message : "Could not decline the request.",
+      );
     } finally {
       setPendingId("");
     }
   }
 
   return (
-    <section className="space-y-4 border-t border-slate-200 pt-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 className="text-lg font-bold text-slate-900">USSD visit requests</h3>
-          <p className="mt-1 text-sm text-slate-600">Approve and schedule visits or decline them with a reason.</p>
-        </div>
-        <button className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold disabled:opacity-60" disabled={isLoading} onClick={() => void loadRequests()} type="button">
-          {isLoading ? "Refreshing…" : "Refresh"}
-        </button>
-      </div>
-      {error && <p className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-      {notice && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
-      {requests.length === 0 ? (
-        <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isLoading ? "Loading pending requests…" : "There are no pending USSD visit requests."}</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="min-w-full divide-y divide-slate-100 text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-              <tr><th className="px-4 py-3">Mother</th><th className="px-4 py-3">Visit type</th><th className="px-4 py-3">Preferred time</th><th className="px-4 py-3">Facility</th><th className="px-4 py-3">Action</th></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {requests.map((entry) => (
-                <tr key={entry.id}>
-                  <td className="px-4 py-3"><p className="font-medium">{entry.motherName}</p><p className="text-xs text-slate-500">{entry.phone}</p></td>
-                  <td className="px-4 py-3">{entry.appointmentType || "Not specified"}</td>
-                  <td className="px-4 py-3">{entry.preferredWindow || "Not specified"}</td>
-                  <td className="px-4 py-3">{entry.clinic || "Not assigned"}</td>
-                  <td className="px-4 py-3"><button className="rounded-md bg-cyan-800 px-3 py-1.5 text-xs font-semibold text-white" disabled={pendingId !== ""} onClick={() => openApproval(entry)} type="button">Review</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {selected && (
-        <div aria-labelledby="ussd-review-title" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4" role="dialog">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div><h4 className="text-lg font-bold text-slate-900" id="ussd-review-title">Review visit request</h4><p className="mt-1 text-sm text-slate-600">Confirm the schedule or decline this request.</p></div>
-              <button aria-label="Close review dialog" className="text-2xl text-slate-500" onClick={() => setSelected(null)} type="button">×</button>
-            </div>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <label className="text-sm font-semibold">Mother<input className="mt-1 w-full rounded border bg-slate-100 p-2 font-normal" readOnly value={selected.motherName} /></label>
-              <label className="text-sm font-semibold">Phone<input className="mt-1 w-full rounded border bg-slate-100 p-2 font-normal" readOnly value={selected.phone} /></label>
-              <label className="text-sm font-semibold">Visit type<input className="mt-1 w-full rounded border bg-slate-100 p-2 font-normal" readOnly value={approval.type} /></label>
-              <label className="text-sm font-semibold">Facility<input className="mt-1 w-full rounded border bg-slate-100 p-2 font-normal" readOnly value={approval.clinic} /></label>
-              <label className="text-sm font-semibold">Date and time<input className="mt-1 w-full rounded border p-2 font-normal" type="datetime-local" value={approval.scheduledAt} onChange={(event) => setApproval({ ...approval, scheduledAt: event.target.value })} /></label>
-              <label className="text-sm font-semibold">Agenda<input className="mt-1 w-full rounded border p-2 font-normal" value={approval.agenda} onChange={(event) => setApproval({ ...approval, agenda: event.target.value })} /></label>
-              <label className="flex items-center gap-2 text-sm font-semibold"><input checked={approval.reminderEnabled} onChange={(event) => setApproval({ ...approval, reminderEnabled: event.target.checked })} type="checkbox" /> Enable reminder SMS</label>
-              {approval.reminderEnabled && <label className="text-sm font-semibold">Reminder<select className="mt-1 w-full rounded border p-2 font-normal" value={approval.reminderMinutes} onChange={(event) => setApproval({ ...approval, reminderMinutes: Number(event.target.value) })}><option value={5}>5 minutes before</option><option value={30}>30 minutes before</option><option value={60}>1 hour before</option><option value={720}>12 hours before</option><option value={1440}>1 day before</option></select></label>}
-            </div>
-            <p className="mt-3 text-xs text-slate-500">Mother, phone, visit type, and facility are taken from the USSD request and cannot be edited.</p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button className="rounded bg-cyan-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60" disabled={pendingId !== ""} onClick={() => void approve()} type="button">Approve &amp; schedule</button>
-              <input className="min-w-64 flex-1 rounded border p-2 text-sm" placeholder="Required reason for declining" value={declineReason} onChange={(event) => setDeclineReason(event.target.value)} />
-              <button className="rounded border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700 disabled:opacity-60" disabled={pendingId !== ""} onClick={() => void decline()} type="button">Decline &amp; notify</button>
-              <button className="rounded border px-4 py-2 text-sm" onClick={() => setSelected(null)} type="button">Cancel</button>
-            </div>
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b border-[var(--border)]">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-warm)]">
+            <MessageText1 size={20} variant="Bulk" />
+          </div>
+          <div>
+            <CardTitle>USSD visit requests</CardTitle>
+            <CardDescription>
+              Approve and schedule visits or decline them with a clear reason.
+            </CardDescription>
           </div>
         </div>
-      )}
-    </section>
+        <Button
+          disabled={isLoading}
+          onClick={() => void loadRequests()}
+          size="sm"
+          type="button"
+          variant="outline"
+        >
+          <Refresh size={14} />
+          {isLoading ? "Refreshing…" : "Refresh"}
+        </Button>
+      </CardHeader>
+
+      <CardContent className="pt-5 space-y-4">
+        {error && (
+          <p className="rounded-xl bg-[var(--destructive-soft)] p-3 text-sm text-[var(--destructive)]" role="alert">
+            {error}
+          </p>
+        )}
+        {notice && (
+          <p className="rounded-xl bg-[var(--success-soft)] p-3 text-sm text-[var(--success)]" role="status">
+            {notice}
+          </p>
+        )}
+
+        {requests.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-[var(--border-strong)] p-8 text-center text-sm text-[var(--muted-foreground)]">
+            {isLoading ? "Loading pending requests…" : "There are no pending USSD visit requests."}
+          </p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-[var(--border)]">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Mother</TableHead>
+                  <TableHead>Visit type</TableHead>
+                  <TableHead>Preferred time</TableHead>
+                  <TableHead>Facility</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {requests.map((entry) => (
+                  <TableRow key={entry.id}>
+                    <TableCell>
+                      <p className="font-semibold text-[var(--foreground)]">{entry.motherName}</p>
+                      <p className="font-mono text-xs text-[var(--muted-foreground)]">{entry.phone}</p>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="default">{entry.appointmentType || "Not specified"}</Badge>
+                    </TableCell>
+                    <TableCell className="text-sm text-[var(--muted-foreground)]">
+                      {entry.preferredWindow || "Not specified"}
+                    </TableCell>
+                    <TableCell className="text-sm text-[var(--foreground)]">
+                      {entry.clinic || "Not assigned"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        disabled={pendingId !== ""}
+                        onClick={() => openApproval(entry)}
+                        size="sm"
+                        type="button"
+                      >
+                        Review
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+
+      <Dialog
+        open={Boolean(selected)}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Review USSD visit request</DialogTitle>
+            <DialogDescription>
+              Confirm the appointment schedule or decline this request with a reason sent via SMS.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label>Mother</Label>
+              <Input readOnly className="bg-[var(--muted)]" value={selected?.motherName ?? ""} />
+            </div>
+            <div className="space-y-1">
+              <Label>Phone</Label>
+              <Input readOnly className="bg-[var(--muted)] font-mono" value={selected?.phone ?? ""} />
+            </div>
+            <div className="space-y-1">
+              <Label>Visit type</Label>
+              <Input readOnly className="bg-[var(--muted)]" value={approval.type} />
+            </div>
+            <div className="space-y-1">
+              <Label>Facility</Label>
+              <Input readOnly className="bg-[var(--muted)]" value={approval.clinic} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ussd-date">Date and time</Label>
+              <Input
+                id="ussd-date"
+                onChange={(event) =>
+                  setApproval({ ...approval, scheduledAt: event.target.value })
+                }
+                type="datetime-local"
+                value={approval.scheduledAt}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ussd-agenda">Agenda</Label>
+              <Input
+                id="ussd-agenda"
+                onChange={(event) => setApproval({ ...approval, agenda: event.target.value })}
+                value={approval.agenda}
+              />
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-sm font-medium">
+              <input
+                checked={approval.reminderEnabled}
+                className="h-4 w-4 accent-[var(--primary)]"
+                onChange={(event) =>
+                  setApproval({ ...approval, reminderEnabled: event.target.checked })
+                }
+                type="checkbox"
+              />
+              Enable reminder SMS
+            </label>
+            {approval.reminderEnabled && (
+              <div className="space-y-1">
+                <Label htmlFor="ussd-reminder">Reminder window</Label>
+                <Select
+                  id="ussd-reminder"
+                  onChange={(event) =>
+                    setApproval({ ...approval, reminderMinutes: Number(event.target.value) })
+                  }
+                  value={approval.reminderMinutes}
+                >
+                  <option value={5}>5 minutes before</option>
+                  <option value={30}>30 minutes before</option>
+                  <option value={60}>1 hour before</option>
+                  <option value={720}>12 hours before</option>
+                  <option value={1440}>1 day before</option>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          <p className="text-xs text-[var(--muted-foreground)]">
+            Mother, phone, visit type, and facility come directly from the USSD session and are locked.
+          </p>
+
+          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--muted)] p-3.5">
+            <Label htmlFor="ussd-decline">Decline reason (only if declining)</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="ussd-decline"
+                onChange={(event) => setDeclineReason(event.target.value)}
+                placeholder="Required reason for declining…"
+                value={declineReason}
+              />
+              <Button
+                disabled={pendingId !== ""}
+                onClick={() => void decline()}
+                type="button"
+                variant="destructive-outline"
+              >
+                Decline &amp; notify
+              </Button>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setSelected(null)} type="button" variant="secondary">
+              Cancel
+            </Button>
+            <Button disabled={pendingId !== ""} onClick={() => void approve()} type="button">
+              <TickCircle size={16} variant="Bold" />
+              Approve &amp; schedule
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </Card>
   );
 }
