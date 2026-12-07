@@ -70,9 +70,18 @@ export async function POST(
       referredAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     };
-    await alertRef.update(updates);
-
-    await db.doc(`users/${alert.motherId}/healthLogs/referral_${id}`).set({
+    const batch = db.batch();
+    batch.update(alertRef, updates);
+    batch.create(alertRef.collection("actionLogs").doc("referral"), {
+      action: "REFERRED",
+      notes: referralNotes,
+      staffUid: context.uid,
+      staffName: referringName,
+      referredToFacility,
+      transportPhone: transportPhone || null,
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    batch.set(db.doc(`users/${alert.motherId}/healthLogs/referral_${id}`), {
       type: "REFERRAL_ISSUED",
       symptom: alert.symptom,
       urgency: alert.urgency || "CRITICAL",
@@ -87,7 +96,7 @@ export async function POST(
       recordedByName: referringName,
       createdAt: FieldValue.serverTimestamp(),
     });
-    await db.doc(`users/${alert.motherId}/referrals/${id}`).set({
+    batch.set(db.doc(`users/${alert.motherId}/referrals/${id}`), {
       patientName: alert.motherName,
       patientType: "mother",
       reason: alert.symptom,
@@ -106,6 +115,7 @@ export async function POST(
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    await batch.commit();
 
     const smsResults: string[] = [];
     if (body.notifyMother !== false) {

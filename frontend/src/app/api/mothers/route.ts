@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { getAuth } from "firebase-admin/auth";
+import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { apiError, requireStaff } from "@/lib/api-auth";
 import { getAdminApp, getAdminDb } from "@/lib/firebase-admin";
 
@@ -15,6 +15,18 @@ function text(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+function errorCode(error: unknown): string {
+  if (
+    error &&
+    typeof error === "object" &&
+    "code" in error &&
+    typeof error.code === "string"
+  ) {
+    return error.code;
+  }
+  return "";
+}
+
 export async function POST(request: Request) {
   try {
     const context = await requireStaff(request);
@@ -27,6 +39,7 @@ export async function POST(request: Request) {
 
     const fullName = text(payload.fullName);
     const email = text(payload.email).toLowerCase();
+    const password = typeof payload.password === "string" ? payload.password : "";
     const age = payload.age;
     const village = text(payload.village);
     const phoneDigits = text(payload.phone).replace(/\s/g, "");
@@ -39,6 +52,26 @@ export async function POST(request: Request) {
       : [];
     const midwifeUid = text(payload.midwifeUid);
 
+    if (!email || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return Response.json({ error: "Enter a valid email address." }, { status: 400 });
+    }
+    if (
+      password.length < 8 ||
+      !/[A-Z]/.test(password) ||
+      !/[a-z]/.test(password) ||
+      !/\d/.test(password) ||
+      !/[^A-Za-z0-9]/.test(password) ||
+      password.trim() !== password
+    ) {
+      return Response.json(
+        {
+          error:
+            "Password must have at least 8 characters, uppercase and lowercase letters, a number, a special character, and no leading or trailing spaces.",
+        },
+        { status: 400 },
+      );
+    }
+
     if (
       !fullName ||
       fullName.length > 120 ||
@@ -48,8 +81,6 @@ export async function POST(request: Request) {
       !village ||
       village.length > 120 ||
       !/^\d{9}$/.test(phoneDigits) ||
-      (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) ||
-      (email && email.length > 254) ||
       !LANGUAGES.has(language) ||
       !MATERNAL_STATUSES.has(maternalStatus) ||
       (maternalStatus === "expecting" && !PREGNANCY_STAGES.has(pregnancyStage)) ||
@@ -102,8 +133,34 @@ export async function POST(request: Request) {
         { status: 400 },
       );
     }
-    const profileRef = db.collection("users").doc();
+    const adminAuth = getAuth(getAdminApp());
+    let motherAccount: UserRecord;
+    try {
+      motherAccount = await adminAuth.createUser({
+        email,
+        password,
+        displayName: fullName,
+        disabled: false,
+      });
+    } catch (error) {
+      if (errorCode(error) === "auth/email-already-exists") {
+        return Response.json(
+          { error: "An account already uses this email. Please use another email." },
+          { status: 409 },
+        );
+      }
+      if (errorCode(error) === "auth/invalid-password") {
+        return Response.json(
+          { error: "Choose a stronger password that meets the password requirements." },
+          { status: 400 },
+        );
+      }
+      throw error;
+    }
+
+    const profileRef = db.collection("users").doc(motherAccount.uid);
     const profile = {
+      uid: motherAccount.uid,
       fullName,
       email,
       age,
@@ -124,9 +181,16 @@ export async function POST(request: Request) {
       updatedAt: FieldValue.serverTimestamp(),
     };
 
-    await profileRef.create(profile);
+    try {
+      await profileRef.create(profile);
+    } catch (error) {
+      await adminAuth.deleteUser(motherAccount.uid).catch((rollbackError: unknown) => {
+        console.error("Could not remove mother account after profile creation failed", rollbackError);
+      });
+      throw error;
+    }
 
-    return Response.json({ uid: profileRef.id, ...profile, created: true }, { status: 201 });
+    return Response.json({ ...profile, created: true }, { status: 201 });
   } catch (error) {
     return apiError(error);
   }

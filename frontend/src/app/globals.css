@@ -1,5 +1,56 @@
 @import "tailwindcss";
 
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .emergency-print-area,
+  .emergency-print-area *,
+  .emergency-detail-print-area,
+  .emergency-detail-print-area * {
+    visibility: visible !important;
+  }
+
+  body:has(.emergency-detail-print-area) .emergency-print-area,
+  body:has(.emergency-detail-print-area) .emergency-print-area * {
+    display: none !important;
+  }
+
+  .emergency-print-area,
+  .emergency-detail-print-area {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    color: #162635 !important;
+    background: #fff !important;
+  }
+
+  .emergency-print-control {
+    display: none !important;
+  }
+
+  .emergency-print-area article,
+  .emergency-detail-print-area article {
+    break-inside: avoid;
+    border-color: #9aa5ae !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  .emergency-print-area p,
+  .emergency-print-area h3,
+  .emergency-print-area h4,
+  .emergency-print-area time,
+  .emergency-detail-print-area p,
+  .emergency-detail-print-area h3,
+  .emergency-detail-print-area h4,
+  .emergency-detail-print-area time {
+    color: #162635 !important;
+  }
+}
+
 /* ==========================================================================
    BabyHealth Guard — 3-Color Mix Design System & Semantic Tokens
    Core 3-Color Palette:
