@@ -3,6 +3,7 @@
 import { useState, useRef, type ChangeEvent } from "react";
 import { ArrowRight2, Camera, CloseCircle, Scan, ShieldTick, TickCircle, Warning2 } from "iconsax-reactjs";
 import { type MotherProfile } from "@/lib/care-data";
+import { auth } from "@/lib/firebase";
 import { successMessage, swalError } from "@/lib/success-message";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -82,8 +83,11 @@ export function BabyVisionScanner({
       formData.append("file", imageFile);
       formData.append("modality", modality);
 
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) throw new Error("Sign in again to analyze images.");
       const response = await fetch("/api/ml/analyze", {
         method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
@@ -200,15 +204,17 @@ export function BabyVisionScanner({
         <div className="relative z-10 max-w-3xl">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide backdrop-blur-md">
             <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />
-            AI Neonatal Vision Screening (0 - 28 Days)
+            AI jaundice screening (0 - 28 days)
           </div>
           <h2 className="font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-            Baby Skin &amp; Eye Diagnostic Scanner
+            Newborn jaundice screening
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-white/85">
-            Screen newborn babies for cutaneous jaundice, severe scleral icterus, ophthalmia neonatorum,
-            bacterial impetigo, and congenital cataracts. Non-baby pictures are automatically rejected.
-            Results are experimental decision support and not a clinical diagnosis.
+            Place the colour calibration card on the baby&apos;s chest or forehead so skin fills the
+            window, then photograph it in daylight. The model was trained on 2,235 hospital photos and
+            flags babies whose bilirubin may be 12.9 mg/dL or higher. It is a screening aid, not a
+            diagnosis: confirm every positive result with a bilirubin test. Eye screening is not
+            available yet.
           </p>
         </div>
       </div>

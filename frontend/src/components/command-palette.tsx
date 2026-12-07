@@ -44,7 +44,11 @@ export type WorkspaceView =
   | "communications"
   | "reports"
   | "staff"
-  | "settings";
+  | "settings"
+  | "subscriptions"
+  | "funding"
+  | "vouchers"
+  | "partner-data";
 
 type CommandPaletteProps = {
   open: boolean;
@@ -103,6 +107,10 @@ export function CommandPalette({
         { id: "staff", label: "Staff accounts", group: "Admin", icon: People },
         { id: "settings", label: "Facilities & settings", group: "Admin", icon: Setting2 },
         { id: "billing", label: "SMS billing & wallet", group: "Admin", icon: Chart2 },
+        { id: "subscriptions", label: "Facility subscriptions", group: "Revenue", icon: Chart2 },
+        { id: "funding", label: "Contracts & grants", group: "Revenue", icon: DocumentText },
+        { id: "vouchers", label: "Donor vouchers", group: "Revenue", icon: Activity },
+        { id: "partner-data", label: "Partner data report", group: "Revenue", icon: Chart2 },
       );
     }
     return base;

@@ -13,6 +13,7 @@ build/
 !firebase.json
 !firestore.*.json
 !frontend/src/data/*.json
+!ml_service/model/*.json
 
 # IDE & OS
 .idea/
@@ -33,3 +34,6 @@ apply_*.py
 build_*.py
 install_*.py
 patch_*.py
+# ML training data and local environments
+ml_service/data/
+ml_service/.venv/

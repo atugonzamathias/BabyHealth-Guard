@@ -4,6 +4,7 @@ import {
   Activity,
   Chart2,
   DocumentText,
+  EmptyWallet,
   Home,
   Logout,
   Notification,
@@ -32,7 +33,8 @@ export type DesignIconName =
   | "logout"
   | "notification"
   | "user-add"
-  | "clock";
+  | "clock"
+  | "wallet";
 
 const ICON_MAP = {
   overview: Home,
@@ -47,6 +49,7 @@ const ICON_MAP = {
   notification: Notification,
   "user-add": UserAdd,
   clock: Watch,
+  wallet: EmptyWallet,
 } as const;
 
 export function DesignIcon({

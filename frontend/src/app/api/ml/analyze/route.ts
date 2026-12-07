@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { apiError, requireStaff } from "@/lib/api-auth";
 
 export const runtime = "nodejs";
 
@@ -9,6 +10,11 @@ const ML_SERVICE_URL =
     : "http://127.0.0.1:8000");
 
 export async function POST(request: Request) {
+  try {
+    await requireStaff(request);
+  } catch (error) {
+    return apiError(error);
+  }
   try {
     const formData = await request.formData();
     const file = formData.get("file");

@@ -1,0 +1,26 @@
+{
+  "model": "MobileNetV3-Large fine-tuned (ImageNet pretrained)",
+  "dataset": "NeoJaundice (Xuzhou Central Hospital, CC0) doi:10.6084/m9.figshare.22302559",
+  "label": "total serum bilirubin >= 12.9 mg/dL",
+  "split": "by baby, 70/15/15, stratified",
+  "counts": {
+    "train": 1569,
+    "val": 333,
+    "test": 333
+  },
+  "decision_threshold": 0.21,
+  "ood_similarity_threshold": 0.472225159406662,
+  "validation_auc": 0.8607,
+  "test_auc": 0.8726,
+  "test_sensitivity": 0.9078,
+  "test_specificity": 0.6667,
+  "test_accuracy": 0.7688,
+  "test_confusion": {
+    "tp": 128,
+    "fn": 13,
+    "tn": 128,
+    "fp": 64
+  },
+  "test_photos_flagged_unusable": 5,
+  "trained_at": "2026-12-07"
+}

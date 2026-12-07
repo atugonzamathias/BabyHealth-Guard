@@ -59,8 +59,6 @@ export function MotherRegistrationDialog({
 
   useEffect(() => {
     if (!open) return;
-    setStep(0);
-    setError("");
     let active = true;
     const loadMidwives = async () => {
       const user = auth.currentUser;
@@ -130,6 +128,11 @@ export function MotherRegistrationDialog({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step < 2) {
+      nextStep();
+      return;
+    }
+
     const policyError = password.length < 8
       ? "Use at least 8 characters"
       : !/[A-Z]/.test(password)

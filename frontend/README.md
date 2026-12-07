@@ -182,3 +182,14 @@ and API key. Mothers are matched from `users/{uid}` documents with `role: "mothe
 visit requests are queued in `ussd_requests` for admins in **Settings**, and urgent
 reports are written to the mother's `healthLogs` and sent by SMS to assigned staff
 when a valid phone is available.
+
+## Revenue
+
+Admins see a **Revenue** section in the dashboard:
+
+- **Subscriptions**: facilities pay monthly for the dashboard and an SMS allowance. Starter is free (25 mothers, 100 SMS), Clinic is UGX 150,000/month (500 mothers, 1,500 SMS), District is UGX 600,000/month (unlimited mothers, 8,000 SMS). Annual plans are billed as 10 months. Pay online through Flutterwave, or a system administrator records a bank or invoice payment. Plan limits are shown but never block clinical work.
+- **Contracts & grants**: record Ministry of Health, district, NGO and grant funding. Facilities covered by a current contract or grant get the District plan free.
+- **Donor vouchers**: the public `/donate` page collects donations into a voucher fund. Staff issue mama kit (UGX 25,000), transport (UGX 10,000) and ultrasound (UGX 15,000) vouchers to mothers, optionally by SMS, and redeem them by code. Mothers never pay.
+- **Partner data**: anonymized facility × month totals, with counts from 1 to 4 shown as `<5`, downloadable as CSV.
+
+Set `FLUTTERWAVE_SECRET_KEY`, `FLUTTERWAVE_WEBHOOK_HASH` and `APP_URL` on the server (see `.env.example`) and point the Flutterwave webhook at `/api/revenue/webhook`. Payments are confirmed with Flutterwave's verify API before they change anything, and each one is applied only once.

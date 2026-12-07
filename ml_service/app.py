@@ -16,8 +16,8 @@ except ImportError:
 from inference import BabyHealthPredictor
 
 app = FastAPI(
-    title="BabyHealth Guard — Neonatal Vision API",
-    description="Automated clinical screening for newborn baby skin and eye conditions with multi-language support (English, Luganda, Swahili).",
+    title="BabyHealth Guard — Neonatal Jaundice Screening API",
+    description="Screens photos of newborn skin taken inside a colour-calibration card for jaundice (bilirubin >= 12.9 mg/dL). Trained on the NeoJaundice dataset. Screening aid only, not a diagnosis.",
     version="1.0.0"
 )
 
@@ -58,7 +58,12 @@ def health_check():
         "status": "ok",
         "service": "BabyHealthGuard-ML-Vision",
         "model_loaded": predictor is not None,
-        "supported_modalities": ["baby_skin", "baby_eyes"],
+        "model_version": getattr(predictor, "metrics", {}).get("model") if predictor else None,
+        "validation": {
+            key: predictor.metrics.get(key)
+            for key in ("dataset", "test_auc", "test_sensitivity", "test_specificity")
+        } if predictor else None,
+        "supported_modalities": ["baby_skin"],
         "languages": ["English", "Luganda", "Swahili"]
     }
 
