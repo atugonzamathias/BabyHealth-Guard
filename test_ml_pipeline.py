@@ -1,56 +1,73 @@
-import sys
+"""
+Checks the jaundice screening model end to end.
+
+1. Photos without the calibration card (adults, babies, flat colours) must be rejected.
+2. Eye mode must say eye screening is unavailable.
+3. If the NeoJaundice dataset is in ml_service/data, the held-out test babies must
+   still give sensitivity >= 0.85 and specificity >= 0.60.
+
+Run: ml_service/.venv/bin/python test_ml_pipeline.py
+"""
+
+import glob
 import os
-import json
+import sys
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "ml_service"))
-from inference import BabyHealthPredictor
-from train import generate_skin_sample, generate_eye_sample, generate_invalid_sample
+from PIL import Image
 
-def run_tests():
-    print("=" * 65)
-    print("  BABYHEALTH GUARD — NEONATAL VISION PIPELINE TEST SUITE")
-    print("=" * 65)
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "ml_service"))
+os.chdir(os.path.join(ROOT, "ml_service"))
 
-    predictor = BabyHealthPredictor()
+from inference import BabyHealthPredictor  # noqa: E402
 
-    test_cases = [
-        ("Cutaneous Jaundice (Baby Skin)", generate_skin_sample("jaundice_skin"), "skin", "jaundice_skin", True),
-        ("Healthy Newborn Skin", generate_skin_sample("healthy_skin"), "skin", "healthy_skin", False),
-        ("Ophthalmia Neonatorum (Baby Eye)", generate_eye_sample("ophthalmia_neonatorum"), "eyes", "ophthalmia_neonatorum", True),
-        ("Scleral Icterus / Eye Jaundice", generate_eye_sample("jaundice_sclera"), "eyes", "jaundice_sclera", True),
-        ("Congenital Cataract / White Reflex", generate_eye_sample("leukocoria_cataract"), "eyes", "leukocoria_cataract", True),
-        ("Non-Baby Image (Invalid Gatekeeper)", generate_invalid_sample(), "auto", "rejected", False),
-    ]
+predictor = BabyHealthPredictor()
+failures = []
 
-    passed = 0
-    for title, img, modality, expected_key, expected_danger in test_cases:
-        res = predictor.predict(img, requested_modality=modality)
-        print(f"\n[TEST CASE] {title}")
+non_card = [Image.new("RGB", (300, 300), colour) for colour in [(230, 190, 90), (200, 140, 120), (70, 130, 220)]]
+non_card += [Image.open(path) for path in glob.glob(os.path.join(ROOT, "assets", "images", "*.jpg"))]
+for index, image in enumerate(non_card):
+    result = predictor.predict(image)
+    if result["status"] != "rejected":
+        failures.append(f"non-card image {index} was not rejected: {result.get('condition_id')}")
+print(f"non-card images rejected: {len(non_card) - len(failures)}/{len(non_card)}")
 
-        if expected_key == "rejected":
-            if res.get("status") == "rejected" and not res.get("is_newborn_valid"):
-                print(f"  [PASS] Correctly rejected: {res.get('rejection_reason')} (Confidence: {res.get('confidence')}%)")
-                print(f"  Message (Luganda): {res.get('message_luganda')}")
-                passed += 1
-            else:
-                print(f"  [FAIL] Expected rejection, but got: {res}")
+eye = predictor.predict(non_card[0], requested_modality="eyes")
+if eye.get("rejection_reason") != "EYE_SCREENING_NOT_AVAILABLE":
+    failures.append("eye mode did not report that eye screening is unavailable")
+
+data_dir = os.path.join(ROOT, "ml_service", "data", "NeoJaundice")
+if os.path.isdir(data_dir):
+    from train_jaundice import load_rows, split_by_patient
+
+    test_rows = split_by_patient(load_rows(data_dir))["test"]
+    tp = fn = tn = fp = rejected = 0
+    for row in test_rows:
+        result = predictor.predict(row["path"])
+        if result["status"] != "success":
+            rejected += 1
+            continue
+        flagged = result["condition_id"] == "jaundice_likely"
+        if row["label"]:
+            tp += flagged
+            fn += not flagged
         else:
-            cond_id = res.get("condition_id")
-            conf = res.get("confidence")
-            danger = res.get("danger_sign_triggered")
-            sev = res.get("severity")
+            fp += flagged
+            tn += not flagged
+    sensitivity = tp / max(1, tp + fn)
+    specificity = tn / max(1, tn + fp)
+    print(
+        f"held-out test babies: {len(test_rows)} photos, {rejected} rejected, "
+        f"sensitivity {sensitivity:.3f}, specificity {specificity:.3f}"
+    )
+    if sensitivity < 0.85:
+        failures.append(f"sensitivity {sensitivity:.3f} < 0.85")
+    if specificity < 0.60:
+        failures.append(f"specificity {specificity:.3f} < 0.60")
+else:
+    print("dataset not found: skipped held-out accuracy check")
 
-            if cond_id == expected_key:
-                print(f"  [PASS] Predicted: {res.get('condition_name')} | Severity: {sev} | Confidence: {conf}%")
-                print(f"  Danger Triggered: {danger} (Expected: {expected_danger})")
-                print(f"  Local Guidance (Luganda): {res.get('translations', {}).get('luganda')[:90]}...")
-                passed += 1
-            else:
-                print(f"  [FAIL] Expected {expected_key}, but got {cond_id} (Confidence: {conf}%)")
-
-    print("\n" + "=" * 65)
-    print(f"RESULTS: {passed}/{len(test_cases)} tests passed successfully!")
-    print("=" * 65)
-
-if __name__ == "__main__":
-    run_tests()
+if failures:
+    print("FAILED:\n  " + "\n  ".join(failures))
+    sys.exit(1)
+print("ALL CHECKS PASSED")

@@ -50,6 +50,12 @@ import { NewbornCare } from "@/components/newborn-care";
 import { Referrals } from "@/components/referrals";
 import { Reports } from "@/components/reports";
 import { SmsBilling } from "@/components/sms-billing";
+import {
+  PartnerReport,
+  RevenueFunding,
+  RevenueSubscriptions,
+  RevenueVouchers,
+} from "@/components/revenue";
 import { StaffManagement } from "@/components/staff-management";
 import { UssdRequests } from "@/components/ussd-requests";
 import {
@@ -111,6 +117,28 @@ const EMPTY_RECORDS: RecordsState = {
   healthLogs: [],
   appointments: [],
 };
+
+function describeSignInError(error: unknown): string {
+  const code =
+    error && typeof error === "object" && "code" in error ? String(error.code) : "";
+  switch (code) {
+    case "auth/network-request-failed":
+      return process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true"
+        ? "Can't reach the local sign-in server. Start the Firebase emulators (firebase emulators:start) and try again."
+        : "Can't reach the sign-in server. Check your internet connection, turn off any ad or tracker blocker for this site, and try again.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+    case "auth/user-not-found":
+    case "auth/invalid-email":
+      return "Email or password is incorrect.";
+    case "auth/too-many-requests":
+      return "Too many attempts. Wait a few minutes and try again.";
+    case "auth/user-disabled":
+      return "This account has been disabled. Contact your administrator.";
+    default:
+      return "Sign-in failed. Check your email and password and try again.";
+  }
+}
 
 function subscribeTheme(callback: () => void) {
   window.addEventListener("bh-theme-change", callback);
@@ -330,9 +358,7 @@ export default function Home() {
       await signInWithEmailAndPassword(auth, email.trim(), password);
       setPassword("");
     } catch (error) {
-      setLoginError(
-        error instanceof Error ? error.message : "Sign-in failed. Check your credentials.",
-      );
+      setLoginError(describeSignInError(error));
     } finally {
       setIsSubmitting(false);
     }
@@ -429,6 +455,16 @@ export default function Home() {
               ["staff", "Staff"],
               ["settings", "Facilities"],
               ["billing", "SMS billing"],
+            ],
+          } satisfies NavGroup,
+          {
+            label: "Revenue",
+            icon: "wallet",
+            items: [
+              ["subscriptions", "Subscriptions"],
+              ["funding", "Contracts & grants"],
+              ["vouchers", "Donor vouchers"],
+              ["partner-data", "Partner data"],
             ],
           } satisfies NavGroup,
         ]
@@ -654,6 +690,10 @@ export default function Home() {
           {activeView === "settings" && canManageStaff && <AdminSettings />}
           {activeView === "ussd" && canManageStaff && <UssdRequests />}
           {activeView === "billing" && canManageStaff && <SmsBilling />}
+          {activeView === "subscriptions" && canManageStaff && <RevenueSubscriptions />}
+          {activeView === "funding" && canManageStaff && <RevenueFunding />}
+          {activeView === "vouchers" && canManageStaff && <RevenueVouchers mothers={mothers} />}
+          {activeView === "partner-data" && canManageStaff && <PartnerReport />}
           {activeView === "assistant" && <MaamaCareAssistant embedded />}
           {activeView === "enter-record" && <EnterRecord mothers={mothers} />}
 
