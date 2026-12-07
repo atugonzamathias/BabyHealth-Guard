@@ -4,7 +4,7 @@
 
 **Document ID:** BHG-SRS-001  
 **Version:** 1.0  
-**Status:** Proposed requirements baseline — stakeholder and clinical review required  
+**Status:** Reconciled implementation baseline — stakeholder and clinical review required
 **Prepared:** 11 November 2026  
 **System:** Digital maternal and newborn health monitoring platform
 
@@ -15,6 +15,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 11 November 2026 | Initial repository-informed SRS; separates current implementation from proposed target capabilities. |
+| 1.2 | 7 December 2026 | Reconciled repository baseline to the implemented Next.js/Firebase/Flutter system and explicitly marked delivered versus target capabilities. |
 
 ### Review and approval
 
@@ -39,18 +40,20 @@ BabyHealth Guard is intended to support maternal and newborn care in communities
 
 The product records and presents health information, visit schedules, follow-up status, and clinically approved decision-support alerts. It is not an autonomous diagnostic, triage, or treatment system. A qualified health professional remains responsible for clinical interpretation and care decisions.
 
-### 2.1 Repository baseline observed
+### 2.1 Reconciled repository baseline
 
-At the time this specification was prepared, the repository contains:
+The implemented service is now a Firebase-backed Next.js and Flutter application:
 
-- A Java 21 / Spring Boot 3.3 API with authentication, mother records, maternal vital-sign records, and appointment endpoints; PostgreSQL is configured, and H2 is a declared runtime dependency.
-- A vanilla JavaScript dashboard that calls selected authentication, mother, vital, and appointment endpoints but also contains in-memory/demo content.
-- A Flutter welcome, registration, and mother dashboard flow with health check screens and call/SMS link launch actions.
-- A project proposal describing broader mobile, web, SMS/USSD, offline, newborn, alert, follow-up, and reporting capabilities.
+- The Next.js dashboard under `frontend/src/` provides staff sign-in, mother and newborn records, appointments, referrals, emergency triage, SMS, live USSD callbacks, reports, facilities, staff management, and revenue workflows.
+- Protected Next.js API routes use Firebase Admin credentials and server-side role/facility authorization for sensitive writes.
+- The Flutter application provides mother registration and sign-in, profile data, daily care records, health logs, appointments, MaamaCare guidance, and newborn image screening.
+- Firebase Authentication and Cloud Firestore provide identity and persistence. Firestore offline persistence is disabled in the mobile app; a network connection is required.
+- Africa's Talking SMS and USSD routes are implemented and require server-side credentials and external configuration. Appointment reminders require an external scheduler.
+- A FastAPI ML service exposes newborn image analysis. Its output is an experimental screening result, not a diagnosis.
+- Revenue and Flutterwave workflows are implemented for subscriptions, donations, contracts/grants, vouchers, and partner reports.
+- The Java/Spring and Python demo code remains in the repository as legacy references and is not the active dashboard/mobile architecture.
 
-The mobile screens are not currently integrated with the backend; the mobile profile save and displayed health data are local/demo state. The repository does not evidence an operational SMS or USSD gateway, durable offline synchronization, newborn API workflows, clinical alert workflow, automated reminder delivery, or report generation. The interface's "Works offline"/USSD indicators and SMS status text are not proof those services are connected. These capabilities are specified below as target requirements and must be implemented and verified before being represented as available to users.
-
-The source proposal identifies Uganda as the initial market, while repository examples include Kenyan phone numbers and Uganda-specific mobile UI details. The deployment jurisdiction and authoritative care pathways are unresolved.
+No production clinical approval, facility partner, carrier allocation, backup policy, or release security certification is evidenced by the repository. Durable mobile offline synchronization and a complete clinical alert-governance workflow remain target capabilities, not accepted production claims.
 
 ## 3. Scope
 
@@ -95,8 +98,8 @@ The roles and permissions above are target behavior. Actual permissions, eligibi
 ## 5. Operating environment and constraints
 
 - The mobile client is Flutter/Dart, with Android as the documented primary target; minimum supported OS and device profile must be selected for pilot deployment.
-- The web client is browser-based and is currently served as static content by the backend.
-- The backend is a Java 21 / Spring Boot REST application. PostgreSQL is the configured database target; database topology and production hosting are not yet defined.
+- The web client is a Next.js/TypeScript application deployed with server routes and Firebase client access.
+- The active persistence and identity provider is Firebase Authentication and Cloud Firestore. The Java/Spring/PostgreSQL implementation is a legacy reference, not used by the active dashboard or mobile app.
 - Basic-phone access depends on an external SMS/USSD aggregator, participating mobile network operators, approved short code/service code, and reliable delivery callbacks.
 - Mobile connectivity can be intermittent. Offline behavior must not be claimed until local persistence, encryption, retry, conflict handling, and sync verification are implemented.
 - The intended initial market is described as Uganda in the proposal, but sample data/configuration conflicts with that assumption. Jurisdiction, language, phone format, emergency contacts, clinical content, and legal duties must be resolved before pilot use.
